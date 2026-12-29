@@ -147,3 +147,11 @@ O módulo `gfna.synthesis` fornece `uniform_counts` para calcular multiplicidade
 O exemplo de deslocamento admite 18 cartas ou dois pares alternativos de dados com probabilidades de dupla 2/9 e 1/6. O censo verifica a recuperação exata de 377 distribuições de somas e 406 distribuições conjuntas para rótulos até 3. Para rótulos até 6, classifica 106.953 configurações sem executar a busca inversa para cada classe. As colunas são número de classes, classes unitárias, tamanho máximo e pares de configurações indistinguíveis. Os resultados se referem a modelos ideais sem memória.
 
 Para reproduzir os dados dos gráficos, execute `python -m examples.tabelas` em uma pasta de trabalho do projeto. O comando grava ou substitui `deslocamento.dat` e `limiar.dat` no diretório atual. Compare essas tabelas com as da raiz do GFNA. Cada linha conta, entre 36 realizações, a soma indicada, as duplas e as ocorrências de máximo maior ou igual a 5 para cada alternativa. Os desenhos são produzidos no próprio manuscrito com TikZ e PGFPlots.
+
+## Ordem das observações
+
+A partir da raiz, execute `python -m examples.ordem` para gerar ou substituir `ordem.dat` no diretório atual. A tabela registra, para cada regra, o número de blocos entre 36 leituras, as classes de 106.953 configurações e os pares de configurações distintas na mesma classe. O programa também imprime as arestas do diagrama de cobertura e o resultado de uma redução de colunas. Use `python -m unittest discover -s tests` para os testes.
+
+R indica o par ordenado, U o par sem ordem, S a soma, D a dupla, H o teste de máximo pelo menos 5, K o número de leituras ímpares e P a paridade da soma. Smax, Smin e Sprod juntam à soma o máximo, o mínimo e o produto, respectivamente. O censo usa uma ordem canônica dos dados. A leitura R retém a posição de cada um nessa ordem.
+
+Em `gfna.observations`, forneça as observações na mesma ordem sobre o mesmo domínio de resultados. `partition` numera os blocos, `witness` devolve dois índices que refutam uma recuperação e `reduce_columns` elimina, uma por vez, as colunas recuperáveis das demais. O resultado é irredundante, sem garantia de cardinalidade mínima. Distribuições-alvo devem ser conferidas antes de projetar as colunas.
