@@ -13,7 +13,7 @@ As três seções devem ser incorporadas nessa ordem ao artigo; as referências 
 
 ## Protótipo Python
 
-[gfna-python/](gfna-python/) contém o código-fonte, documentação, exemplos e testes da versão 0.1.0. Para instalar localmente, a partir da raiz deste repositório:
+[gfna-python/](gfna-python/) contém o código-fonte, documentação, exemplos e testes da versão 0.2.0 (Python 3.12+, PEP 8 e tipagem moderna). Para instalar localmente, a partir da raiz deste repositório:
 
 ```sh
 python -m pip install ./gfna-python
@@ -22,7 +22,7 @@ python -m unittest discover -s tests -v
 python -m examples.mecanismos
 ```
 
-Alternativamente, instalar a wheel em `dist/` diretamente. A biblioteca implementa expressões, distribuições discretas exatas, simulação, operações de dados e sessões de baralho, urna e conjunto de dados. Consulte os limites no manual do pacote; não é um motor de jogos completo. A execução de testes local está registrada em `gfna-python/test-results.txt`.
+Alternativamente, instalar [gfna-0.2.0-py3-none-any.whl](dist/gfna-0.2.0-py3-none-any.whl) diretamente. A wheel 0.1.0 é preservada como versão histórica. A biblioteca implementa expressões, distribuições discretas exatas, simulação, operações de dados e sessões de baralho, urna e conjunto de dados. Consulte os limites no manual do pacote; não é um motor de jogos completo. A execução de testes local está registrada em `gfna-python/test-results.txt`.
 
 ## Figuras
 

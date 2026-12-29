@@ -1,35 +1,173 @@
-test_advantage (test_gfna.ExactTests.test_advantage) ... ok
-test_custom (test_gfna.ExactTests.test_custom) ... ok
-test_empty_repeats (test_gfna.ExactTests.test_empty_repeats) ... ok
-test_exact_budget (test_gfna.ExactTests.test_exact_budget) ... ok
-test_explosion (test_gfna.ExactTests.test_explosion) ... ok
-test_group_explosion (test_gfna.ExactTests.test_group_explosion) ... ok
-test_independent_vs_bound (test_gfna.ExactTests.test_independent_vs_bound) ... ok
-test_invalid_generators (test_gfna.ExactTests.test_invalid_generators) ... ok
-test_keep_highest_exhaustive (test_gfna.ExactTests.test_keep_highest_exhaustive) ... ok
-test_repeat_until_failure (test_gfna.ExactTests.test_repeat_until_failure) ... ok
-test_reroll (test_gfna.ExactTests.test_reroll) ... ok
-test_sample_reproducible (test_gfna.ExactTests.test_sample_reproducible) ... ok
-test_sicherman (test_gfna.ExactTests.test_sicherman) ... ok
-test_triangular (test_gfna.ExactTests.test_triangular) ... ok
-test_vector_operations (test_gfna.ExactTests.test_vector_operations) ... ok
-test_basic (test_gfna.NotationTests.test_basic) ... ok
-test_invalid (test_gfna.NotationTests.test_invalid) ... ok
-test_precedence_and_vectors (test_gfna.NotationTests.test_precedence_and_vectors) ... ok
-test_deck_order_and_return (test_gfna.StateTests.test_deck_order_and_return) ... ok
-test_deck_unshuffled_known_state (test_gfna.StateTests.test_deck_unshuffled_known_state) ... ok
-test_discard_and_reservation (test_gfna.StateTests.test_discard_and_reservation) ... ok
-test_freeze_no_reroll (test_gfna.StateTests.test_freeze_no_reroll) ... ok
-test_invalid_population_actions (test_gfna.StateTests.test_invalid_population_actions) ... ok
-test_pool_choose (test_gfna.StateTests.test_pool_choose) ... ok
-test_pool_face_change (test_gfna.StateTests.test_pool_face_change) ... ok
-test_pool_invalid_action_atomic (test_gfna.StateTests.test_pool_invalid_action_atomic) ... ok
-test_pool_reroll_condition (test_gfna.StateTests.test_pool_reroll_condition) ... ok
-test_urn_cannot_request_deterministic_order (test_gfna.StateTests.test_urn_cannot_request_deterministic_order) ... ok
-test_urn_duplicates (test_gfna.StateTests.test_urn_duplicates) ... ok
-test_urn_without_and_with_replacement (test_gfna.StateTests.test_urn_without_and_with_replacement) ... ok
+Python 3.12.16
+Python 3.13.5
+ruff 0.17.8
+mypy 2.5.0 (compiled: yes)
+2.15.0
+=== Ruff lint ===
+All checks passed!
+=== Ruff formatting ===
+8 files already formatted
+=== pycodestyle ===
+All checks passed
+=== mypy strict ===
+Success: no issues found in 8 source files
+=== Python 3.12 ===
+test_advantage (test_gfna.ExactTests.test_advantage)
+Check maximum and minimum order-statistic probabilities. ... ok
+test_custom (test_gfna.ExactTests.test_custom)
+Test custom weighted sources. ... ok
+test_empty_repeats (test_gfna.ExactTests.test_empty_repeats)
+Check the empty tuple and additive identity distributions. ... ok
+test_exact_budget (test_gfna.ExactTests.test_exact_budget)
+Test exact evaluation limits. ... ok
+test_explosion (test_gfna.ExactTests.test_explosion)
+Verify bounded explosive sums and their expectation. ... ok
+test_group_explosion (test_gfna.ExactTests.test_group_explosion)
+Check accumulation of correlated pairs and termination. ... ok
+test_independent_vs_bound (test_gfna.ExactTests.test_independent_vs_bound)
+Distinguish independent occurrences from shared readings. ... ok
+test_invalid_generators (test_gfna.ExactTests.test_invalid_generators)
+Reject invalid generator definitions and weights. ... ok
+test_keep_highest_exhaustive (test_gfna.ExactTests.test_keep_highest_exhaustive)
+Compare selection against exhaustive ordered enumeration. ... ok
+test_repeat_until_failure (test_gfna.ExactTests.test_repeat_until_failure)
+Preserve both successful and exhausted attempts. ... ok
+test_reroll (test_gfna.ExactTests.test_reroll)
+Check bounded conditional replacement probabilities. ... ok
+test_sample_reproducible (test_gfna.ExactTests.test_sample_reproducible)
+Test reproducible sampling. ... ok
+test_sicherman (test_gfna.ExactTests.test_sicherman)
+Test Sicherman sum equivalence. ... ok
+test_triangular (test_gfna.ExactTests.test_triangular)
+Verify the exact triangular distribution and its moments. ... ok
+test_vector_operations (test_gfna.ExactTests.test_vector_operations)
+Check vector reduction, ordering, and numeric transforms. ... ok
+test_basic (test_gfna.NotationTests.test_basic)
+Test the basic parser grammar. ... ok
+test_invalid (test_gfna.NotationTests.test_invalid)
+Reject malformed and unsupported textual operations. ... ok
+test_precedence_and_vectors (test_gfna.NotationTests.test_precedence_and_vectors)
+Verify precedence, grouping, and vector shape. ... ok
+test_deck_order_and_return (test_gfna.StateTests.test_deck_order_and_return)
+Check order, lifecycle transitions, and duplicate returns. ... ok
+test_deck_unshuffled_known_state (test_gfna.StateTests.test_deck_unshuffled_known_state)
+Separate known order from randomized snapshot analysis. ... ok
+test_discard_and_reservation (test_gfna.StateTests.test_discard_and_reservation)
+Keep reservations across restarts and exclude discards. ... ok
+test_freeze_no_reroll (test_gfna.StateTests.test_freeze_no_reroll)
+Keep frozen observations unchanged during active rerolls. ... ok
+test_invalid_population_actions (test_gfna.StateTests.test_invalid_population_actions)
+Reject foreign items and invalid inventory transitions. ... ok
+test_pool_choose (test_gfna.StateTests.test_pool_choose)
+Accept eligible IDs and reject invalid policy choices. ... ok
+test_pool_face_change (test_gfna.StateTests.test_pool_face_change)
+Ensure a face change affects future observations only. ... ok
+test_pool_invalid_action_atomic (test_gfna.StateTests.test_pool_invalid_action_atomic)
+Ensure invalid batches do not partially mutate the pool. ... ok
+test_pool_reroll_condition (test_gfna.StateTests.test_pool_reroll_condition)
+Preserve frozen dice during repeated conditional rolls. ... ok
+test_urn_cannot_request_deterministic_order (test_gfna.StateTests.test_urn_cannot_request_deterministic_order)
+Reject deterministic ordering for an urn. ... ok
+test_urn_duplicates (test_gfna.StateTests.test_urn_duplicates)
+Count distinct identities with identical numeric readings. ... ok
+test_urn_without_and_with_replacement (test_gfna.StateTests.test_urn_without_and_with_replacement)
+Check replacement laws and available inventory. ... ok
+test_bind_and_attempt (test_typing.TypingTests.test_bind_and_attempt)
+Infer dependent results and typed bounded-attempt records. ... ok
+test_draw_overloads (test_typing.TypingTests.test_draw_overloads)
+Distinguish single-item draws from count-based tuples. ... ok
+test_expression_shapes (test_typing.TypingTests.test_expression_shapes)
+Retain scalar, vector, and transformed result types. ... ok
+test_status_alias (test_typing.TypingTests.test_status_alias)
+Represent a lifecycle status with a closed literal union. ... ok
+test_structural_rng (test_typing.TypingTests.test_structural_rng)
+Accept the standard generator through the RNG protocol. ... ok
 
 ----------------------------------------------------------------------
-Ran 30 tests in 0.602s
+Ran 35 tests in 0.631s
 
+OK
+=== Python 3.13 ===
+test_advantage (test_gfna.ExactTests.test_advantage)
+Check maximum and minimum order-statistic probabilities. ... ok
+test_custom (test_gfna.ExactTests.test_custom)
+Test custom weighted sources. ... ok
+test_empty_repeats (test_gfna.ExactTests.test_empty_repeats)
+Check the empty tuple and additive identity distributions. ... ok
+test_exact_budget (test_gfna.ExactTests.test_exact_budget)
+Test exact evaluation limits. ... ok
+test_explosion (test_gfna.ExactTests.test_explosion)
+Verify bounded explosive sums and their expectation. ... ok
+test_group_explosion (test_gfna.ExactTests.test_group_explosion)
+Check accumulation of correlated pairs and termination. ... ok
+test_independent_vs_bound (test_gfna.ExactTests.test_independent_vs_bound)
+Distinguish independent occurrences from shared readings. ... ok
+test_invalid_generators (test_gfna.ExactTests.test_invalid_generators)
+Reject invalid generator definitions and weights. ... ok
+test_keep_highest_exhaustive (test_gfna.ExactTests.test_keep_highest_exhaustive)
+Compare selection against exhaustive ordered enumeration. ... ok
+test_repeat_until_failure (test_gfna.ExactTests.test_repeat_until_failure)
+Preserve both successful and exhausted attempts. ... ok
+test_reroll (test_gfna.ExactTests.test_reroll)
+Check bounded conditional replacement probabilities. ... ok
+test_sample_reproducible (test_gfna.ExactTests.test_sample_reproducible)
+Test reproducible sampling. ... ok
+test_sicherman (test_gfna.ExactTests.test_sicherman)
+Test Sicherman sum equivalence. ... ok
+test_triangular (test_gfna.ExactTests.test_triangular)
+Verify the exact triangular distribution and its moments. ... ok
+test_vector_operations (test_gfna.ExactTests.test_vector_operations)
+Check vector reduction, ordering, and numeric transforms. ... ok
+test_basic (test_gfna.NotationTests.test_basic)
+Test the basic parser grammar. ... ok
+test_invalid (test_gfna.NotationTests.test_invalid)
+Reject malformed and unsupported textual operations. ... ok
+test_precedence_and_vectors (test_gfna.NotationTests.test_precedence_and_vectors)
+Verify precedence, grouping, and vector shape. ... ok
+test_deck_order_and_return (test_gfna.StateTests.test_deck_order_and_return)
+Check order, lifecycle transitions, and duplicate returns. ... ok
+test_deck_unshuffled_known_state (test_gfna.StateTests.test_deck_unshuffled_known_state)
+Separate known order from randomized snapshot analysis. ... ok
+test_discard_and_reservation (test_gfna.StateTests.test_discard_and_reservation)
+Keep reservations across restarts and exclude discards. ... ok
+test_freeze_no_reroll (test_gfna.StateTests.test_freeze_no_reroll)
+Keep frozen observations unchanged during active rerolls. ... ok
+test_invalid_population_actions (test_gfna.StateTests.test_invalid_population_actions)
+Reject foreign items and invalid inventory transitions. ... ok
+test_pool_choose (test_gfna.StateTests.test_pool_choose)
+Accept eligible IDs and reject invalid policy choices. ... ok
+test_pool_face_change (test_gfna.StateTests.test_pool_face_change)
+Ensure a face change affects future observations only. ... ok
+test_pool_invalid_action_atomic (test_gfna.StateTests.test_pool_invalid_action_atomic)
+Ensure invalid batches do not partially mutate the pool. ... ok
+test_pool_reroll_condition (test_gfna.StateTests.test_pool_reroll_condition)
+Preserve frozen dice during repeated conditional rolls. ... ok
+test_urn_cannot_request_deterministic_order (test_gfna.StateTests.test_urn_cannot_request_deterministic_order)
+Reject deterministic ordering for an urn. ... ok
+test_urn_duplicates (test_gfna.StateTests.test_urn_duplicates)
+Count distinct identities with identical numeric readings. ... ok
+test_urn_without_and_with_replacement (test_gfna.StateTests.test_urn_without_and_with_replacement)
+Check replacement laws and available inventory. ... ok
+test_bind_and_attempt (test_typing.TypingTests.test_bind_and_attempt)
+Infer dependent results and typed bounded-attempt records. ... ok
+test_draw_overloads (test_typing.TypingTests.test_draw_overloads)
+Distinguish single-item draws from count-based tuples. ... ok
+test_expression_shapes (test_typing.TypingTests.test_expression_shapes)
+Retain scalar, vector, and transformed result types. ... ok
+test_status_alias (test_typing.TypingTests.test_status_alias)
+Represent a lifecycle status with a closed literal union. ... ok
+test_structural_rng (test_typing.TypingTests.test_structural_rng)
+Accept the standard generator through the RNG protocol. ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 0.588s
+
+OK
+=== Example ===
+Soma e dupla: (7, False)
+Leituras e multiplicidade: (6, 1)
+Comparações: {(False, False): Fraction(2275, 7776), (True, False): Fraction(259, 2592), (True, True): Fraction(1445, 3888), (False, True): Fraction(917, 3888)}
+Dados preservados: [(0, 6, 'frozen'), (1, 2, 'active'), (2, 2, 'active'), (3, 6, 'frozen'), (4, 2, 'active')]
+Sem reposição: {3: Fraction(1, 1)}
+Explosão conjunta: 10885/1296
 OK

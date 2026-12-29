@@ -1,15 +1,19 @@
-# GFNA 0.1.0 — protótipo de geradores físicos de números aleatórios
+# GFNA 0.2.0 — protótipo de geradores físicos de números aleatórios
 
-Biblioteca Python experimental que implementa parte das propostas de formalização e de API do artigo sobre GFNA. Sem dependências de execução externas. Requer Python 3.10 ou superior. Não é uma biblioteca publicada no PyPI.
+Biblioteca Python experimental que implementa parte das propostas de formalização e de API do artigo sobre GFNA. Sem dependências de execução externas. Requer Python 3.12 ou superior (sintaxe nativa PEP 695). Não é uma biblioteca publicada no PyPI.
 
 ## Instalação e testes
 
 A partir deste diretório:
 
 ```sh
-python -m pip install .
+python -m pip install -e ".[dev]"
+python -m ruff check gfna tests examples
+python -m ruff format --check gfna tests examples
+python -m pycodestyle --max-doc-length=72 gfna tests examples
+python -m mypy
 python -m unittest discover -s tests -v
-python examples/mecanismos.py
+python -m examples.mecanismos
 ```
 
 Sem instalar, execute os testes na raiz deste diretório; para o exemplo, use `python -m examples.mecanismos`.
@@ -86,3 +90,38 @@ Não usa `eval`. A DSL é um subconjunto: declarações de estado, atribuições
 ## Validação
 
 `tests/test_gfna.py` contém casos de referência matemáticos e operacionais: 2D6, dados de Sicherman, vantagem, seleção dos maiores, distribuições ponderadas, relançamento/explosão, dependência, urnas com/sem reposição, congelamento, identidade de componentes, restrições de ações, parser e reprodutibilidade. O arquivo `test-results.txt` registra a execução local.
+
+## Tipagem e manutenção
+
+A versão 0.2.0 adota PEP 8 e PEP 257 para código, comentários e
+docstrings; PEP 3107 e PEP 484 para parâmetros e retornos;
+PEP 526 para variáveis e atributos; PEP 544 para protocolos estruturais;
+PEP 585 e PEP 604 para coleções e uniões nativas; PEP 695 para
+parâmetros de tipos e aliases genéricos. O marcador `py.typed` (PEP 561)
+inclui o contrato público no pacote distribuído.
+
+A sintaxe da PEP 695 exige Python 3.12: não é possível importar esta versão
+em Python 3.9, 3.10 ou 3.11. A versão 0.1.0 permanece disponível no histórico,
+com suporte declarado a partir de 3.10.
+
+```python
+from fractions import Fraction
+from gfna import Die, Distribution, Expr
+
+rolls: Expr[tuple[int, ...]] = Die(6).repeat(2)
+score: Expr[int] = rolls.sum()
+law: Distribution[int] = score.distribution()
+probability: Fraction = law[7]
+```
+
+Os retornos de `sample`, `distribution`, `map`, `bind` e `repeat`
+propagam o tipo do resultado. `Deck.draw()` retorna `Item`, enquanto
+`Deck.draw(n)` retorna `tuple[Item, ...]`. Como o conteúdo de uma string
+não é determinado estaticamente, `parse` apresenta um tipo genérico
+`Expr[Hashable]`; prefira a API de composição quando a forma do resultado
+precisar ser conhecida pelo verificador de tipos.
+
+O documento [DESIGN.md](DESIGN.md) explica a arquitetura, os invariantes,
+as decisões de tipagem e os critérios de validação. Os cinco testes
+adicionais em `tests/test_typing.py` verificam contratos públicos, além
+dos testes de regressão matemática e operacional.

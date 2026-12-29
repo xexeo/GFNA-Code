@@ -4,10 +4,31 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gfna"
-version = "0.1.0"
-description = "Prototype of a compositional operational model of physical random-number generators"
-requires-python = ">=3.10"
+version = "0.2.0"
+description = "Composable operational model of physical random-number generators"
+requires-python = ">=3.12"
 dependencies = []
+
+[project.optional-dependencies]
+dev = ["mypy>=1.16", "ruff>=0.11", "pycodestyle>=2.12"]
 
 [tool.setuptools.packages.find]
 include = ["gfna*"]
+
+[tool.setuptools.package-data]
+gfna = ["py.typed"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["gfna", "tests", "examples"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 79
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "ANN", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
