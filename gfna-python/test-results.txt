@@ -1,0 +1,35 @@
+test_advantage (test_gfna.ExactTests.test_advantage) ... ok
+test_custom (test_gfna.ExactTests.test_custom) ... ok
+test_empty_repeats (test_gfna.ExactTests.test_empty_repeats) ... ok
+test_exact_budget (test_gfna.ExactTests.test_exact_budget) ... ok
+test_explosion (test_gfna.ExactTests.test_explosion) ... ok
+test_group_explosion (test_gfna.ExactTests.test_group_explosion) ... ok
+test_independent_vs_bound (test_gfna.ExactTests.test_independent_vs_bound) ... ok
+test_invalid_generators (test_gfna.ExactTests.test_invalid_generators) ... ok
+test_keep_highest_exhaustive (test_gfna.ExactTests.test_keep_highest_exhaustive) ... ok
+test_repeat_until_failure (test_gfna.ExactTests.test_repeat_until_failure) ... ok
+test_reroll (test_gfna.ExactTests.test_reroll) ... ok
+test_sample_reproducible (test_gfna.ExactTests.test_sample_reproducible) ... ok
+test_sicherman (test_gfna.ExactTests.test_sicherman) ... ok
+test_triangular (test_gfna.ExactTests.test_triangular) ... ok
+test_vector_operations (test_gfna.ExactTests.test_vector_operations) ... ok
+test_basic (test_gfna.NotationTests.test_basic) ... ok
+test_invalid (test_gfna.NotationTests.test_invalid) ... ok
+test_precedence_and_vectors (test_gfna.NotationTests.test_precedence_and_vectors) ... ok
+test_deck_order_and_return (test_gfna.StateTests.test_deck_order_and_return) ... ok
+test_deck_unshuffled_known_state (test_gfna.StateTests.test_deck_unshuffled_known_state) ... ok
+test_discard_and_reservation (test_gfna.StateTests.test_discard_and_reservation) ... ok
+test_freeze_no_reroll (test_gfna.StateTests.test_freeze_no_reroll) ... ok
+test_invalid_population_actions (test_gfna.StateTests.test_invalid_population_actions) ... ok
+test_pool_choose (test_gfna.StateTests.test_pool_choose) ... ok
+test_pool_face_change (test_gfna.StateTests.test_pool_face_change) ... ok
+test_pool_invalid_action_atomic (test_gfna.StateTests.test_pool_invalid_action_atomic) ... ok
+test_pool_reroll_condition (test_gfna.StateTests.test_pool_reroll_condition) ... ok
+test_urn_cannot_request_deterministic_order (test_gfna.StateTests.test_urn_cannot_request_deterministic_order) ... ok
+test_urn_duplicates (test_gfna.StateTests.test_urn_duplicates) ... ok
+test_urn_without_and_with_replacement (test_gfna.StateTests.test_urn_without_and_with_replacement) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 0.602s
+
+OK
