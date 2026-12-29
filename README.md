@@ -170,3 +170,11 @@ O catálogo é hipotético. Use uma cópia do CSV com um modelo por linha. Em `i
 No alvo, cada soma aparece em uma única linha. `total` é a frequência desejada e `doubles` conta quantas dessas ocorrências são duplas. Use contagens inteiras com uma escala comum. As demais somas têm massa zero. O programa compara tanto a soma isolada quanto a distribuição conjunta com o indicador de dupla. Outras regras simétricas podem usar `gfna.cost.evaluate` diretamente.
 
 O cálculo usa frações exatas e avalia todos os pares com repetição. O resultado minimiza variação total sob um teto de custo por jogo, com desempate por menor custo. Colchetes vazios indicam inviabilidade. A opção `--support-only` proíbe resultados de massa zero no alvo, mas admite deixar de produzir uma saída desejada. O programa gera ou substitui no diretório atual as fronteiras `cost-TIRAGEM-S.dat` e `cost-TIRAGEM-SD.dat` (sufixo `-fixed` com o filtro), com decimais para uso em gráficos. Os cálculos de decisão não usam os arredondamentos.
+
+## Preços da The Game Crafter
+
+Execute `python -m examples.tgc` para reproduzir as fronteiras de dois dados para a corrida, gravando ou substituindo `tgc.dat`. A consulta das fichas identificadas nas tabelas ocorreu em 29/12/2026. Valores em USD, separados da tabela hipotética. As cotações não incluem frete, tributos, montagem, embalagem, mão de obra nem garantia de disponibilidade. Preços sujeitos a alteração.
+
+- `examples/tgc-stock.csv` contém preços por unidade nas faixas iniciadas em 1, 10, 100 e 1.000 peças de um modelo, inclusive peças auxiliares. Dois dados idênticos em cada jogo somam suas quantidades para o desconto.
+- `examples/tgc-printed.csv` contém os exemplos de preço por tiragem de jogos, por dado personalizado ou por folha inteira no caso dos demais materiais. A coluna per_sheet indica a capacidade da folha ou 1 para um dado impresso. O conjunto SpinnerMat requer uma seta à parte.
+- O programa compara sete modelos convencionais com as quatro marcações de D6 da corrida. Os dados convencionais têm leituras de 1 a n, com zero interpretado como dez no D10. As marcações A1 a B2 vêm de custos.csv, cujos preços são ignorados para este experimento. Combinar preços de peças avulsas e de impressão é uma hipótese de orçamento. As peças auxiliares não entram na busca sobre dados.
