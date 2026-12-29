@@ -178,3 +178,17 @@ Execute `python -m examples.tgc` para reproduzir as fronteiras de dois dados par
 - `examples/tgc-stock.csv` contém preços por unidade nas faixas iniciadas em 1, 10, 100 e 1.000 peças de um modelo, inclusive peças auxiliares. Dois dados idênticos em cada jogo somam suas quantidades para o desconto.
 - `examples/tgc-printed.csv` contém os exemplos de preço por tiragem de jogos, por dado personalizado ou por folha inteira no caso dos demais materiais. A coluna per_sheet indica a capacidade da folha ou 1 para um dado impresso. O conjunto SpinnerMat requer uma seta à parte.
 - O programa compara sete modelos convencionais com as quatro marcações de D6 da corrida. Os dados convencionais têm leituras de 1 a n, com zero interpretado como dez no D10. As marcações A1 a B2 vêm de custos.csv, cujos preços são ignorados para este experimento. Combinar preços de peças avulsas e de impressão é uma hipótese de orçamento. As peças auxiliares não entram na busca sobre dados.
+
+## Estudos de equivalência, síntese, mesa e aproximação
+
+Na raiz, Python 3.12+ e biblioteca padrão. Saídas de referência em `results/`, Windows e Python 3.14.5. Os tempos dependem da máquina. Falhas de controles geram exceção. Na mesa use uma pasta temporária gravável, com SQLite e threads disponíveis.
+
+| Comando | Resultado |
+|---|---|
+| `python -m examples.identifica` | Teste de Sidon fraco e enumeração independente de alfabetos |
+| `python -m examples.sensibilidade` | Censo por suporte, marginais e distância conjunta |
+| `python -m examples.inversa` | Comparação de conjuntos de soluções, segundos incluindo construção do índice e verificação, excluindo construção do oráculo |
+| `python -m examples.mesa` | Leis exatas por observador e transações SQLite locais com identidades confiáveis |
+| `python -m examples.otimo` | CSV do estudo de aproximação. A última linha de cada execução é uma instância, sem rodapé |
+
+Em otimo.csv, uniform é o alvo de dois dados uniformes convencionais de m faces, shift transfere uma ocorrência da soma 2 para 3. Divida arithmetic, relaxed, optimum, single e multi por denom para obter distâncias. O orçamento é a soma dos tamanhos dos suportes individuais. Os campos a e b são sequências de inscrições, que devem ser lidas como texto. Os tempos em microssegundos separam oráculo (incluindo geração dos dados), inicialização por descida e busca com limites. A checagem posterior dos limites fica fora dos tempos. Os contadores visited e warm_calls medem etapas diferentes e podem incluir pares comuns.
