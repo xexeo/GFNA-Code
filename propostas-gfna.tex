@@ -1,0 +1,382 @@
+% !TeX program = lualatex
+% !TeX spellcheck = pt_BR
+% !TeX encoding = UTF-8
+% !BIB program = biber
+% Inserir após sec:algebra-gfna, antes da conclusão.
+% Preâmbulo: \usepackage{amsmath,amssymb,booktabs,graphicx}
+%            \usepackage{modeltex-basic,modeltex-c4,modeltex-automata}
+%            biblatex e hyperref, já utilizados pelo artigo.
+% Bibliografia: referências do artigo e algebra-gfna.bib.
+
+\section{Proposta de um modelo formal para geradores físicos de números aleatórios}
+\label{sec:gfna-formal}
+
+A notação operacional da \autoref{sec:notacao} reúne mecanismos encontrados em jogos de mesa, enquanto a revisão da \autoref{sec:algebra-gfna} identifica fundamentos matemáticos e recursos computacionais capazes de descrevê-los.
+A existência desses trabalhos permite formular uma proposta que não depende da criação de novas operações matemáticas, mas da integração de operações existentes em um modelo que preserve as informações necessárias à descrição de geradores físicos de números aleatórios (GFNA).
+O modelo deve representar o experimento aleatório, os resultados individuais, as transformações numéricas, as decisões e a evolução dos componentes durante a partida.
+A proposta parte da semântica operacional e utiliza estruturas matemáticas conhecidas para conferir precisão às definições, estabelecer propriedades e permitir a avaliação computacional.
+
+As funções geradoras, empregadas na literatura sobre dados não convencionais \parencite{broline1979renumbering,gallian1979cyclotomic}, são particularmente úteis para operações aditivas.
+As linguagens Roll e Troll mostram a possibilidade de separar a execução aleatória do cálculo de distribuições e de operar sobre coleções de leituras \parencite{mogensen2003roll,mogensen2009troll}.
+A programação probabilística fornece fundamentos para a composição de experimentos dependentes \parencite{ramsey2002stochastic,holtzen2020scaling}.
+Por sua vez, GDL-II e Ludii representam o acaso em jogos com estado, aproximando a descrição dos resultados aleatórios da estrutura das regras \parencite{thielscher2010,piette2020,browne2023}.
+A contribuição pretendida não é a invenção dessas estruturas, mas sua articulação em um modelo descritivo e computacional voltado à utilização de componentes físicos que fornecem números.
+
+\subsection{Geradores, resultados elementares e leituras}
+
+Um gerador idealizado sem memória é representado pela tripla
+\[
+G=(\Omega,P,\rho),
+\]
+em que $\Omega$ é um conjunto finito não vazio de resultados elementares, $P:\Omega\to[0,1]$ é uma função de massa de probabilidade, com $\sum_{\omega\in\Omega}P(\omega)=1$, e $\rho:\Omega\to V$ é uma função de leitura, cujo contradomínio $V$ contém os valores utilizados pela regra.
+A distribuição numérica induzida pela leitura é dada por
+\[
+\mu_G(v)=\sum_{\omega:\rho(\omega)=v}P(\omega).
+\]
+A distinção entre resultados elementares e leituras permite representar componentes que apresentam o mesmo valor em faces fisicamente distintas.
+Um dado de seis faces com leituras $(1,1,2,2,2,6)$, por exemplo, possui seis resultados elementares; supondo equiprobabilidade das faces, as probabilidades das leituras 1, 2 e 6 são, respectivamente, $1/3$, $1/2$ e $1/6$.
+A mudança de uma marca modifica $\rho$, mas não implica necessariamente uma mudança em $P$.
+Em um componente real, essa última hipótese depende das propriedades físicas e do procedimento de sorteio.
+
+Uma moeda, uma vareta ou um dado binário podem compartilhar a mesma distribuição numérica sem possuir a mesma geometria ou a mesma identidade.
+A descrição do tipo de componente é, portanto, um atributo do modelo de equipamento, distinto de sua semântica probabilística.
+Cartas e urnas exigem ainda uma população de itens identificáveis e um estado que determina quais itens permanecem disponíveis.
+
+\begin{figure}[htbp]
+\centering
+\diagramfit[\linewidth]{%
+\begin{basicdiagram}
+  \BasicNode[at={(0,0)},minimum width=34mm,minimum height=11mm]{component}{Componente físico}
+  \BasicNode[at={(5,0)},minimum width=34mm,minimum height=11mm]{outcome}{Resultado elementar}
+  \BasicNode[at={(10,0)},minimum width=30mm,minimum height=11mm]{reading}{Leitura numérica}
+  \BasicNode[at={(0,-3)},minimum width=34mm,minimum height=11mm]{state}{Estado do equipamento}
+  \BasicNode[at={(5,-3)},minimum width=34mm,minimum height=11mm]{rule}{Regra ou operação}
+  \BasicNode[at={(10,-3)},minimum width=30mm,minimum height=11mm]{value}{Resultado da regra}
+  \BasicEdge{draw}{component.e}{outcome.w}{sorteio}
+  \BasicEdge{read}{outcome.e}{reading.w}{$\rho$}
+  \BasicEdge{availability}{state.n}{component.s}{disponibilidade}
+  \BasicEdge{apply}{reading.s}{rule.n}{entrada}
+  \BasicEdge{result}{rule.e}{value.w}{calcula}
+  \BasicEdge{update}{rule.w}{state.e}{atualiza}
+\end{basicdiagram}}
+\caption{Separação entre componente físico, resultado elementar, leitura, operação e estado.}
+\label{fig:gfna-modelo}
+\end{figure}
+
+A \autoref{fig:gfna-modelo} distingue o sorteio da leitura e da regra que interpreta essa leitura.
+Uma operação pode produzir apenas um resultado numérico, modificar a disponibilidade do equipamento ou combinar esses dois efeitos.
+Essa separação é particularmente importante quando uma mesma leitura participa de várias operações, quando faces são substituídas ou quando os componentes são retirados da população de sorteio.
+
+\subsection{Coleções de leituras e composição de experimentos}
+
+Para um conjunto de geradores independentes $G_1,\ldots,G_n$, o lançamento conjunto é representado pelo vetor $X=(X_1,\ldots,X_n)$, com distribuição
+\[
+\Pr(X=x)=\prod_{i=1}^{n}\mu_{G_i}(x_i).
+\]
+A representação por vetores mantém a posição e a multiplicidade das leituras.
+Quando a identidade é necessária, cada posição é associada a um identificador persistente do componente, que não se confunde com o valor observado.
+Para uma operação que depende somente da multiplicidade dos valores, o vetor pode ser convertido em um multiconjunto, como na abordagem de Troll \parencite{mogensen2009troll}.
+
+Se $f:V^n\to W$ é uma função determinística total sobre os vetores admissíveis, a distribuição de seu resultado é a imagem da distribuição de $X$ por $f$:
+\[
+\Pr(f(X)=w)=\sum_{x:f(x)=w}\Pr(X=x).
+\]
+A definição abrange soma, máximo, mínimo, ordenação, produto, seleção, contagem e aplicação de funções, desde que o domínio de cada transformação seja respeitado.
+Seleções que mantêm identidades precisam também especificar o tratamento de empates; caso apenas o valor numérico seja relevante, empates de mesmo valor não alteram a soma selecionada.
+Uma função de leitura ou transformação pode ainda representar resultados negativos, como os de dados Fudge, sem alterar a natureza discreta do modelo.
+
+A composição admite uma interpretação algébrica em domínios específicos.
+A soma de valores é associativa e comutativa; a concatenação de vetores é associativa, mas, em geral, não é comutativa.
+A soma após a ordenação de um vetor é igual à soma antes da ordenação, enquanto a leitura da segunda posição, em geral, muda de significado após ordenar.
+Essas propriedades não devem ser estendidas automaticamente a ações com estado ou a expressões que produzem novos sorteios.
+Em particular, o uso de uma mesma expressão geradora em dois pontos de um programa não significa que um mesmo resultado tenha sido sorteado e reutilizado.
+Para isso, é necessário registrar a realização ou estabelecer explicitamente a dependência.
+
+Quando a operação a ser realizada depende de uma leitura anterior, a composição é expressa por uma distribuição condicional.
+Se $K(x,y)$ fornece a probabilidade de obter $y$ após a leitura $x$, a distribuição final é
+\[
+\mu_Y(y)=\sum_x\mu_X(x)K(x,y).
+\]
+Essa relação é um caso discreto da composição de computações probabilísticas estudada por \textcite{ramsey2002stochastic}.
+Ela permite, por exemplo, determinar o tipo do próximo dado a partir de uma leitura anterior, sem pressupor a independência das etapas.
+
+\subsection{Estado, ações e transições estocásticas}
+
+Seja $S$ o conjunto de estados relevantes para a utilização dos geradores em um jogo.
+Um estado pode registrar os componentes e seus identificadores, as funções de leitura, os valores já observados, os itens disponíveis e reservados, os dados congelados, o descarte, a ordem de uma população e os limites de tentativas.
+A composição de uma descrição particular não necessita incluir todos esses elementos, mas deve incluir aqueles que influenciam as ações legais, as probabilidades e as consequências da regra.
+
+Uma ação $a$ é admissível em um estado $s$ quando suas precondições estão satisfeitas.
+Para cada ação admissível, define-se uma transição estocástica discreta
+\[
+T_a:S\longrightarrow \mathcal{D}(S\times V_a),
+\]
+em que $V_a$ é o conjunto de resultados retornados pela ação e $\mathcal{D}$ representa distribuições de probabilidade de suporte finito ou enumerável.
+A transição $T_a(s)(s',v)$ fornece a probabilidade de alcançar o novo estado $s'$ e retornar $v$.
+Uma ação determinística é representada por uma distribuição concentrada em um único par $(s',v)$.
+Para uma composição de duas ações cuja segunda escolha depende da primeira leitura, pode-se escrever
+\[
+T_{a;b}(s)(s'',w)
+ =\sum_{s',v} T_a(s)(s',v)\,
+ T_{b(v)}(s')(s'',w).
+\]
+A segunda ação pode depender de $v$, e a expressão pressupõe que todos os ramos relevantes sejam admissíveis.
+A composição descarta $v$ na saída; se a regra precisar dele posteriormente, deve retorná-lo junto com $w$ ou registrá-lo no estado.
+Essa forma de composição estende a representação operacional às sequências dependentes, sem reduzir o procedimento a uma distribuição marginal de somas.
+
+\begin{figure}[htbp]
+\centering
+\diagramfit[.88\linewidth]{%
+\begin{modeltexstatechart}[monochrome]
+  \SCState[at={(0,0)},minimum width=27mm]{active}{Ativo}
+  \SCState[at={(6,0)},minimum width=29mm]{frozen}{Congelado}
+  \SCState[at={(3,-3)},minimum width=30mm]{discarded}{Descartado}
+  \SCInitial[at={(-2.5,0)}]{start}
+  \SCTransition{start}{active}{}
+  \SCTransition[route=curved,bend=22]{active}{frozen}{FREEZE}
+  \SCTransition[route=curved,bend=22]{frozen}{active}{UNFREEZE}
+  \SCTransition{active}{discarded}{DISCARD}
+  \SCTransition{frozen}{discarded}{DISCARD}
+\end{modeltexstatechart}}
+\caption{Estados de participação de um dado durante uma tentativa com relançamento seletivo.}
+\label{fig:gfna-transicoes}
+\end{figure}
+
+A \autoref{fig:gfna-transicoes} ilustra um fragmento de estado aplicável a um conjunto de dados em uma tentativa.
+A operação de congelamento preserva o valor observado e impede o relançamento enquanto a condição estiver em vigor.
+O descarte é uma mudança de participação na tentativa e não implica destruir o componente.
+O término ou reinício de uma tentativa é regulado externamente a esse fragmento.
+Outras regras podem incluir uma reserva entre turnos, o retorno de itens de uma urna ou a alteração da marca de uma face.
+
+\subsection{Decisão, observação e terminação}
+
+As decisões devem ser distinguidas das escolhas aleatórias.
+Se $O_j(s)$ representa as informações disponibilizadas ao jogador $j$ em um estado, uma política de decisão $\pi_j(a\mid O_j(s))$ atribui probabilidades às ações admissíveis a partir dessas informações.
+Uma política determinística concentra a escolha em uma única ação; uma decisão humana que ainda não foi tomada não constitui, por si só, uma distribuição probabilística conhecida.
+Assim, uma previsão da pontuação de uma regra de parada voluntária depende de uma política especificada ou de uma análise das alternativas.
+Esse tratamento é coerente com a distinção entre ações aleatórias e observações dos jogadores em linguagens de descrição de jogos \parencite{thielscher2010,thielscher2017}.
+
+Repetições exigem ainda condições de terminação.
+Um dado explosivo limitado a $L$ lançamentos adicionais possui uma quantidade finita de resultados possíveis, enquanto a versão ilimitada pode possuir suporte enumerável infinito.
+No caso de um dado uniforme de seis faces que explode no 6, a probabilidade de ocorrerem mais de $k$ lançamentos adicionais é $(1/6)^{k+1}$, e a execução termina com probabilidade um.
+Uma condição de repetição que nunca se torna verdadeira, em contraste, pode impedir a terminação.
+O modelo deve distinguir uma distribuição completa, uma aproximação truncada e uma execução interrompida por um limite computacional.
+Uma distribuição truncada não deve ser normalizada silenciosamente como se representasse o experimento original.
+
+\section{Proposta de uma interface de programação para GFNA}
+\label{sec:gfna-api}
+
+A formalização apresentada permite desenvolver uma interface de programação de aplicações (API) para declarar geradores, construir experimentos, realizar sorteios e calcular propriedades probabilísticas.
+A interface proposta toma como referência o modelo operacional da \autoref{sec:notacao}, preservando suas operações quando elas são compatíveis com as definições formais.
+Utiliza-se o nome provisório \texttt{gfna} para a biblioteca de referência e Python como linguagem de implementação.
+Esse nome identifica a proposta de software e não implica a existência de uma distribuição pública ou de um pacote já registrado.
+
+\subsection{Separação entre descrição e interpretação}
+
+A construção de uma expressão deve ser distinguida de sua execução.
+Uma expressão que representa a soma de dois dados não produz uma realização aleatória ao ser declarada.
+Ela descreve uma operação cujo resultado pode ser obtido mediante amostragem, cálculo exato de uma distribuição ou simulação repetida.
+Essa separação prolonga uma característica das linguagens Roll e Troll \parencite{mogensen2003roll,mogensen2009troll}.
+
+A representação intermediária é uma árvore de expressões cujos nós representam geradores, constantes, repetições, transformações e composições.
+Em regra, cada ocorrência de um gerador interpretada durante a execução produz uma nova realização.
+Uma dependência ou reutilização exige o uso de um resultado anteriormente vinculado, como na aplicação de uma função a um vetor já sorteado.
+As operações com estado, por sua vez, são aplicadas a componentes identificados em uma sessão de execução; sua avaliação não deve alterar inadvertidamente outras sessões ou formas de interpretação.
+
+\begin{figure}[htbp]
+\centering
+\diagramfit[\linewidth]{%
+\begin{c4diagram}[monochrome]
+  \Component[at={(0,3.5)}]{api}{API Python}{Interface}{Declarações, operadores e sessões}
+  \Component[at={(0,0)}]{expr}{Modelo de expressões}{Núcleo}{Descrição de experimentos}
+  \Component[at={(5.5,0)}]{state}{Modelo de estado}{Núcleo}{Identidades, leituras e disponibilidade}
+  \Component[at={(-5.5,-4)}]{exact}{Análise exata}{Interpretador}{Distribuições discretas}
+  \Component[at={(0,-4)}]{sample}{Execução}{Interpretador}{Sorteio e operações}
+  \Component[at={(5.5,-4)}]{mc}{Simulação}{Interpretador}{Repetição de execuções}
+  \Rel{api}{expr}{Constrói}{}
+  \Rel{api}{state}{Gerencia}{}
+  \Rel{expr}{exact}{Interpreta}{}
+  \Rel{expr}{sample}{Interpreta}{}
+  \Rel{state}{sample}{Aplica ações}{}
+  \Rel{mc}{sample}{Repete}{}
+  \Boundary{lib}{Biblioteca GFNA}{Componentes}{(api)(expr)(state)(exact)(sample)(mc)}
+\end{c4diagram}}
+\caption{Visão de componentes da arquitetura proposta para a biblioteca GFNA.}
+\label{fig:gfna-api}
+\end{figure}
+
+A \autoref{fig:gfna-api} apresenta a arquitetura em termos de responsabilidades lógicas, não de serviços de rede separados.
+A API pública constrói expressões e gerencia sessões de execução.
+O núcleo de expressões registra o experimento sem realizar sorteios, e o núcleo de estado preserva as informações necessárias às operações sobre componentes.
+Os interpretadores de análise exata e execução compartilham a semântica de expressões, enquanto a simulação repete execuções com uma fonte pseudoaleatória configurável.
+A análise exata de transições com estado constitui uma extensão da análise de expressões: em cada passo é necessário propagar a distribuição conjunta de resultados e estados alcançáveis.
+A primeira implementação pode oferecer análise exata para expressões finitas e execução operacional para sessões com estado, sem pressupor que toda sessão arbitrária seja automaticamente analisável.
+
+\subsection{Interface de declaração e composição}
+
+A declaração de geradores deve manter a distinção entre faces ou itens e seus valores.
+O trecho seguinte ilustra a interface proposta.
+
+\begin{verbatim}
+from gfna import Die, Spinner, Deck, Urn, Binary
+
+d6 = Die(6)
+d20 = Die(20)
+custom = Die(faces=[1, 1, 2, 2, 2, 6])
+spinner = Spinner([1, 2, 3], weights=[1, 2, 3])
+deck = Deck([1, 2, 3, 4, 5, 6])
+urn = Urn([1, 1, 2, 3])
+coin = Binary()
+\end{verbatim}
+
+Os geradores simples podem ser combinados com operações que correspondem à notação proposta no artigo.
+A sobrecarga do operador de adição é reservada a expressões escalares; a formação de coleções deve permanecer explícita.
+
+\begin{verbatim}
+movement = d6.repeat(2).sum() + 3
+advantage = d20.repeat(2).max()
+attribute = d6.repeat(4).keep_highest(3).sum()
+successes = d6.repeat(6).count(lambda x: x >= 5)
+mixed = d6 + spinner
+explosion = d6.explode(lambda x: x == 6, limit=3)
+\end{verbatim}
+
+A composição de experimentos é, portanto, uma operação sobre descrições, e não sobre valores já sorteados.
+No caso de seleções, a ordenação utilizada pelo operador determina quais valores integram a coleção resultante.
+A explosão limitada acumula as leituras e pode ser representada como um experimento numérico finito.
+Uma explosão de grupo, em que a condição depende do vetor, necessita de uma operação de repetição conjunta, distinta da explosão individual.
+
+\subsection{Execução, análise exata e simulação}
+
+Estabelecem-se três formas de interpretar uma mesma expressão.
+O método \texttt{sample} produz uma realização; \texttt{distribution} calcula a distribuição exata quando o mecanismo é suportado e possui um espaço enumerável finito de resultados; \texttt{simulate} estima a distribuição mediante amostragem.
+A interface deve informar quando a análise exata exceder um limite de complexidade ou quando o experimento não pertencer ao subconjunto analisável.
+
+\begin{verbatim}
+experiment = d6.repeat(2).sum()
+
+value = experiment.sample(seed=42)
+distribution = experiment.distribution()
+estimate = experiment.simulate(100_000, seed=42)
+
+mean = distribution.mean()
+variance = distribution.variance()
+chance = distribution.probability(lambda x: x >= 10)
+\end{verbatim}
+
+Em uma primeira implementação, as distribuições discretas finitas podem empregar números racionais para preservar resultados exatos.
+A composição aditiva de geradores independentes admite convolução das distribuições, e expressões que dependem do vetor podem ser avaliadas por enumeração das coleções, sujeita a um limite explícito.
+A representação e os algoritmos devem evitar a enumeração desnecessária, quando a estrutura da operação o permitir.
+O trabalho de \textcite{liu2022icepool} constitui uma referência particularmente importante para avaliar alternativas mais eficientes de análise de coleções de dados; a proposta de API, entretanto, não pressupõe que a primeira implementação alcance esse nível de otimização.
+
+\subsection{Interface para componentes com estado}
+
+As operações de estado são realizadas em objetos que preservam as identidades dos componentes e as leituras já observadas.
+A seguir, a sessão representada por \texttt{pool} permite realizar um lançamento de cinco dados e congelar aqueles cuja leitura seja 6.
+A função de seleção devolve identificadores dos componentes, em vez de apenas uma lista de valores.
+
+\begin{verbatim}
+from gfna import DicePool, Die
+
+pool = DicePool(5, sides=6, seed=42)
+pool.roll()
+pool.freeze(pool.select(lambda d: d.value == 6))
+pool.reroll_active()
+pool.reroll_active()
+score = pool.sum()
+\end{verbatim}
+
+A distinção entre congelamento e descarte evita que os dados congelados sejam excluídos da pontuação.
+A distinção entre sorteio e seleção permite aplicar políticas diferentes ao mesmo mecanismo.
+A biblioteca deve exigir ações explícitas para reservar, liberar, retirar e devolver itens, mantendo a operação de embaralhar separada da devolução.
+
+\begin{verbatim}
+deck = Deck(range(1, 11), seed=42)
+deck.shuffle()
+first = deck.draw()
+second = deck.draw()
+deck.reserve(first)
+deck.discard(second)
+\end{verbatim}
+
+A substituição de faces é representada como alteração da descrição do dado, sem modificar o passado de uma tentativa.
+Em uma API funcional, a operação pode devolver um novo gerador, preservando o gerador original para análise comparativa.
+
+\begin{verbatim}
+original = Die(faces=[1, 1, 1, 2, 2, 3])
+modified = original.replace_face(index=0, value=6)
+before = original.distribution()
+after = modified.distribution()
+\end{verbatim}
+
+A assimetria entre expressões imutáveis e sessões com estado é intencional.
+Expressões podem ser reutilizadas por diferentes interpretações sem efeitos colaterais; uma sessão registra uma sequência efetiva de ações.
+O mesmo componente físico pode ser representado em sessões independentes, cujas fontes pseudoaleatórias podem ser configuradas para produzir experiências reprodutíveis.
+
+\subsection{Notação textual como interface complementar}
+
+A notação da \autoref{sec:notacao} pode fundamentar uma linguagem de domínio específico.
+Uma interface textual converteria expressões como \texttt{2D6+3}, \texttt{MAX(V(2D20))} e \texttt{SUM(KH(3,V(4D6)))} em árvores de expressões equivalentes às construídas pela API Python.
+A tradução deve validar tipos, aridades, precedência e referências a identificadores, distinguindo a expressão aditiva convencional da solicitação de um vetor bruto.
+O suporte a atribuições, populações identificadas, predicados e ações com estado pode ser acrescentado em etapas, desde que o domínio reconhecido pelo analisador sintático seja documentado.
+Não é necessário interpretar texto como código Python, nem oferecer a execução arbitrária de expressões externas.
+
+\section{Proposta de validação}
+\label{sec:gfna-validacao}
+
+A validação do modelo e da API deve investigar tanto a fidelidade das descrições aos mecanismos de jogos quanto a correção dos resultados matemáticos.
+Essa avaliação é distinta da demonstração experimental de que um componente físico real é equiprovável.
+A distribuição atribuída ao gerador é uma hipótese ou uma entrada do modelo, e sua identificação empírica exige procedimentos próprios de medição.
+
+\subsection{Casos matemáticos de referência}
+
+Os casos mais simples permitem comparar os resultados da análise exata com expressões fechadas ou pequenas enumerações independentes.
+Para $2\D6$, a média é 7, a variância é $35/6$, a probabilidade de soma 7 é $1/6$ e a de soma maior ou igual a 10 é $1/6$.
+Para vantagem com dois dados de vinte faces, a distribuição acumulada é $(k/20)^2$ para $1\leq k\leq20$, e a probabilidade de obter 20 é $39/400$.
+Para uma urna com itens de leituras 1 e 2, duas retiradas sem reposição devem produzir soma 3 com probabilidade um; com reposição, a soma pode ser 2, 3 ou 4.
+Esses casos diferenciam a composição independente da evolução de uma população com memória.
+
+Os dados de Sicherman oferecem um teste adicional de representação.
+Os pares de dados ordinários e renumerados devem oferecer a mesma distribuição de somas, mas probabilidades diferentes de obter leituras iguais.
+O teste verifica se a biblioteca preserva a informação necessária para avaliar outras operações sem confundir a equivalência de distribuições marginais com a equivalência dos geradores \parencite{broline1979renumbering,gallian1979cyclotomic}.
+
+\subsection{Casos baseados em mecanismos de jogos}
+
+A \autoref{tab:gfna-validacao} relaciona exemplos já discutidos no artigo aos aspectos que podem ser avaliados.
+Os casos representam mecanismos específicos das regras e não a implementação integral dos jogos.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Casos de referência para a validação operacional da API.}
+\label{tab:gfna-validacao}
+\begin{tabular}{@{}p{.22\linewidth}p{.34\linewidth}p{.31\linewidth}@{}}
+\toprule
+Jogo & Mecanismo & Propriedade a verificar\\
+\midrule
+Backgammon & Duas leituras e duplicação em caso de dupla & Preservação das leituras e da multiplicidade\\
+Monopoly & Soma e teste de dupla & Composição de operações sobre a mesma realização\\
+Risk & Ordenação e comparação de grupos de dados & Comparação de estatísticas de ordem\\
+Catan & Soma de dois dados & Exatidão da distribuição triangular\\
+Yahtzee & Congelamento e relançamento parcial & Preservação das identidades e das leituras\\
+Decathlon & Limite de relançamentos e parada & Respeito às restrições de execução\\
+Dice Forge & Substituição de faces & Mudança da função de leitura\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A validação de operações com estado deve verificar invariantes após cada ação.
+O conjunto de itens disponíveis, retirados, reservados, descartados e removidos não deve conter um mesmo identificador simultaneamente em posições incompatíveis.
+O relançamento dos dados ativos não deve alterar a leitura de um dado congelado.
+A devolução de um item não deve aumentar o número total de itens originais mediante duplicação de um identificador.
+Uma ação ilegal, como comprar de uma população vazia, deve produzir um erro definido sem corromper o estado.
+
+\subsection{Critérios de avaliação e limites}
+
+A avaliação da análise probabilística deve verificar normalização, suporte, momentos, igualdade de distribuições conhecidas e coerência entre os diferentes interpretadores.
+A simulação pode ser comparada com resultados exatos mediante medidas de erro, tomando-se cuidado para distinguir erro de implementação de variação amostral.
+A comparação de eficiência com ferramentas existentes deve empregar mecanismos equivalentes, registrando tamanho das coleções, tempo de execução e condições de interrupção.
+A abordagem inicial não reivindica superioridade sobre sistemas especializados como Icepool ou Troll.
+
+A proposta constitui um modelo de experimentos aleatórios e operações sobre componentes numéricos, não uma linguagem completa para descrever quaisquer regras de jogos.
+Aspectos como movimentação espacial, negociação e conhecimento de jogadores podem exigir integração com um motor de jogos.
+A análise exata de sessões complexas, a representação simbólica de distribuições infinitas e a otimização de políticas de decisão são extensões naturais, mas devem ser avaliadas separadamente da implementação inicial.
