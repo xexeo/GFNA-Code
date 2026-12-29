@@ -1,29 +1,133 @@
-# GFNA — arquivos de trabalho
+# GFNA-Code 0.2.0 — protótipo de geradores físicos de números aleatórios
 
-Material de trabalho do artigo **Geradores físicos de números aleatórios em jogos de mesa: História, geometria, probabilidade, operações e descrição formal**.
+Biblioteca Python experimental que implementa parte das propostas de formalização e de API do artigo sobre GFNA. Sem dependências de execução externas. Requer Python 3.12 ou superior (sintaxe nativa PEP 695). Não é uma biblioteca publicada no PyPI.
 
-## Texto LaTeX
+O manuscrito, suas referências e suas figuras são mantidos separadamente no repositório [GFNA](https://github.com/xexeo/GFNA). Este repositório contém exclusivamente a implementação Python, sua documentação, exemplos, testes e pacotes instaláveis.
 
-- [notacao-gfna.tex](notacao-gfna.tex): seção de notação e operações com estado.
-- [algebra-gfna.tex](algebra-gfna.tex): revisão da literatura sobre linguagens e análise probabilística.
-- [algebra-gfna.bib](algebra-gfna.bib): referências complementares em BibLaTeX.
-- [propostas-gfna.tex](propostas-gfna.tex): proposta de formalização, API e validação, com diagramas ModelTeX.
+## Instalação e testes
 
-As três seções devem ser incorporadas nessa ordem ao artigo; as referências do artigo original continuam necessárias. A notação mantém a figura externa `explosao-duplas` do projeto Overleaf. Os diagramas da proposta empregam [ModelTeX-basic, ModelTeX-c4 e ModelTeX-automata](https://xexeo.github.io/ModelTeX/pt/). Instalar esses pacotes (e seu núcleo ModelTeX-base) e declará-los no preâmbulo. Os diagramas foram compilados e inspecionados em pdfLaTeX em uma prévia independente, não no artigo completo.
-
-## Protótipo Python
-
-[gfna-python/](gfna-python/) contém o código-fonte, documentação, exemplos e testes da versão 0.2.0 (Python 3.12+, PEP 8 e tipagem moderna). Para instalar localmente, a partir da raiz deste repositório:
+A partir da raiz deste repositório:
 
 ```sh
-python -m pip install ./gfna-python
-cd gfna-python
+python -m pip install -e ".[dev]"
+python -m ruff check gfna tests examples
+python -m ruff format --check gfna tests examples
+python -m pycodestyle --max-doc-length=72 gfna tests examples
+python -m mypy
 python -m unittest discover -s tests -v
 python -m examples.mecanismos
 ```
 
-Alternativamente, instalar [gfna-0.2.0-py3-none-any.whl](dist/gfna-0.2.0-py3-none-any.whl) diretamente. A wheel 0.1.0 é preservada como versão histórica. A biblioteca implementa expressões, distribuições discretas exatas, simulação, operações de dados e sessões de baralho, urna e conjunto de dados. Consulte os limites no manual do pacote; não é um motor de jogos completo. A execução de testes local está registrada em `gfna-python/test-results.txt`.
+Sem instalar, execute os testes na raiz deste diretório; para o exemplo, use `python -m examples.mecanismos`.
 
-## Figuras
+## Expressões e distribuições
 
-A composição de três jogos inclui a fotografia de gamão de Bdevel (versão Ptkfgs), Wikimedia Commons, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), recortada proporcionalmente: [fonte](https://commons.wikimedia.org/wiki/File:Backgammon_board.jpg). As demais fotografias foram mantidas do PDF fornecido pelo autor e seus créditos devem acompanhar a figura no artigo.
+```python
+from fractions import Fraction
+from gfna import Die, Spinner, Urn, parse, vector
+
+d6 = Die(6)
+expr = d6.repeat(2).sum() + 3
+print(expr.sample(seed=42))
+print(expr.distribution().pmf)
+print(expr.distribution().mean())
+print(expr.simulate(10000, seed=42).mean())
+
+advantage = Die(20).repeat(2).max()
+assert advantage.distribution()[20] == Fraction(39, 400)
+assert parse("2D6+3").distribution() == expr.distribution()
+
+custom = Die(faces=[1, 1, 2, 2, 2, 6])
+weighted = Spinner([1, 2, 3], weights=[1, 2, 3])
+mixed = d6 + weighted
+```
+
+Cada ocorrência avaliada de um gerador representa um novo sorteio independente. Para reutilizar uma realização, aplique uma função a seu valor: `d6.repeat(2).map(lambda v: (sum(v), v[0] == v[1]))`. O método `bind` permite selecionar o próximo experimento a partir de uma realização observada. Funções fornecidas pelo usuário devem ser puras e determinísticas; resultados da análise exata devem ser hashable. As probabilidades exatas são objetos `fractions.Fraction`.
+
+A operação `d6.explode(lambda x: x == 6, limit=3)` permite até três lançamentos adicionais e acumula todos os valores. A expressão `d6.repeat(2).accumulate_while(lambda v: v[0] == v[1], limit=3)` repete o par inteiro quando ambos os valores coincidem. `repeat_until` exige um máximo de tentativas e devolve um objeto `Attempt` com leitura, sucesso e número de tentativas, preservando a massa de falhas.
+
+## Sessões com estado
+
+```python
+from gfna import DicePool, Deck, Urn
+
+pool = DicePool(5, sides=6, seed=42)
+pool.roll()
+pool.freeze(pool.select(lambda d: d.value == 6))
+pool.reroll_active()
+print(pool.readings, pool.sum())
+
+deck = Deck([1, 2, 3], seed=42)
+deck.shuffle()
+item = deck.draw()
+deck.reserve(item, until="fase 2")
+deck.release(item)
+deck.return_item(item)   # devolve sem embaralhar
+
+urn = Urn([1, 2])
+assert urn.experiment(2).sum().distribution().pmf == {3: 1}
+```
+
+O baralho e a urna mantêm identidades de itens mesmo quando valores se repetem. Um baralho é inicialmente ordenado: `shuffle()` inicia uma ordem aleatória. A urna sorteia uniformemente entre itens disponíveis. `draw(n, replace=True)` realiza novos sorteios com reposição; os resultados são observações (os itens não são transferidos ao estado retirado). `experiment(n)` descreve uma distribuição da população atual, sem alterar a sessão; para um baralho de ordem conhecida, use `randomize=False`.
+
+A seleção em `DicePool` retorna IDs locais ao conjunto. Estados de participação são ativo, congelado, reservado e descartado. Dados congelados continuam na soma. A condição de liberação de uma reserva e a decisão de continuar ou parar pertencem às regras do jogo; a sessão não interpreta automaticamente turnos, políticas humanas ou pontuação.
+
+## Notação textual implementada
+
+- Geradores: `D6`, `2D6`, `1D[1,1,2,2,2,6]`, `1R[1:1,2:2,3:3]`, `4B`.
+- Operadores aritméticos: soma, diferença, produto e parênteses.
+- Coleções: `V(4D6)`, `SUM`, `MAX`, `MIN`, `PRODUCT`, `SORT`, `KH`, `KL`, `KTH`, `COUNT(x>=5,V(6D6))`.
+- Operações numéricas: `DIFF`, `ABS`, `CLAMP`, `CONCAT10`.
+
+Não usa `eval`. A DSL é um subconjunto: declarações de estado, atribuições, `MAP` com funções arbitrárias e comandos de sessão são feitos pela API Python, não pelo parser atual.
+
+## Limites deste protótipo
+
+- A análise exata funciona para expressões e fotografias de populações de suporte finito. A análise automática de sessões arbitrárias com estado não foi implementada.
+- A repetição e a explosão são limitadas explicitamente; não há representação simbólica de distribuições de suporte infinito.
+- O cálculo de somas de repetições independentes usa convolução; outras operações podem enumerar produtos de resultados. Não é uma implementação do algoritmo de Icepool. A opção `max_work` limita a carga do avaliador exato; se excedida, lança `ExactLimitError`, sem normalizar um resultado parcial.
+- A biblioteca não é um motor completo de jogos: as regras de progressão de fase, informações privadas, invalidação da tentativa (BUST) e políticas de parada são responsabilidade da aplicação.
+- Amostragem realiza sorteios computacionais reproduzíveis, não medição de componentes físicos.
+
+## Validação
+
+`tests/test_gfna.py` contém casos de referência matemáticos e operacionais: 2D6, dados de Sicherman, vantagem, seleção dos maiores, distribuições ponderadas, relançamento/explosão, dependência, urnas com/sem reposição, congelamento, identidade de componentes, restrições de ações, parser e reprodutibilidade. O arquivo `test-results.txt` registra a execução local.
+
+## Tipagem e manutenção
+
+A versão 0.2.0 adota PEP 8 e PEP 257 para código, comentários e
+docstrings; PEP 3107 e PEP 484 para parâmetros e retornos;
+PEP 526 para variáveis e atributos; PEP 544 para protocolos estruturais;
+PEP 585 e PEP 604 para coleções e uniões nativas; PEP 695 para
+parâmetros de tipos e aliases genéricos. O marcador `py.typed` (PEP 561)
+inclui o contrato público no pacote distribuído.
+
+A sintaxe da PEP 695 exige Python 3.12: não é possível importar esta versão
+em Python 3.9, 3.10 ou 3.11. A [versão 0.1.0](https://github.com/xexeo/GFNA-Code/tree/608e2ee65a87492e9b00c99810422af3fa4ee7f0/gfna-python) permanece disponível no histórico,
+com suporte declarado a partir de 3.10.
+
+```python
+from fractions import Fraction
+from gfna import Die, Distribution, Expr
+
+rolls: Expr[tuple[int, ...]] = Die(6).repeat(2)
+score: Expr[int] = rolls.sum()
+law: Distribution[int] = score.distribution()
+probability: Fraction = law[7]
+```
+
+Os retornos de `sample`, `distribution`, `map`, `bind` e `repeat`
+propagam o tipo do resultado. `Deck.draw()` retorna `Item`, enquanto
+`Deck.draw(n)` retorna `tuple[Item, ...]`. Como o conteúdo de uma string
+não é determinado estaticamente, `parse` apresenta um tipo genérico
+`Expr[Hashable]`; prefira a API de composição quando a forma do resultado
+precisar ser conhecida pelo verificador de tipos.
+
+O documento [DESIGN.md](DESIGN.md) explica a arquitetura, os invariantes,
+as decisões de tipagem e os critérios de validação. Os cinco testes
+adicionais em `tests/test_typing.py` verificam contratos públicos, além
+dos testes de regressão matemática e operacional.
+
+## Pacote instalável
+
+A versão atual está em [`dist/gfna-0.2.0-py3-none-any.whl`](dist/gfna-0.2.0-py3-none-any.whl). A versão 0.1.0 é mantida como registro histórico.
