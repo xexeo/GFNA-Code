@@ -155,3 +155,18 @@ A partir da raiz, execute `python -m examples.ordem` para gerar ou substituir `o
 R indica o par ordenado, U o par sem ordem, S a soma, D a dupla, H o teste de máximo pelo menos 5, K o número de leituras ímpares e P a paridade da soma. Smax, Smin e Sprod juntam à soma o máximo, o mínimo e o produto, respectivamente. O censo usa uma ordem canônica dos dados. A leitura R retém a posição de cada um nessa ordem.
 
 Em `gfna.observations`, forneça as observações na mesma ordem sobre o mesmo domínio de resultados. `partition` numera os blocos, `witness` devolve dois índices que refutam uma recuperação e `reduce_columns` elimina, uma por vez, as colunas recuperáveis das demais. O resultado é irredundante, sem garantia de cardinalidade mínima. Distribuições-alvo devem ser conferidas antes de projetar as colunas.
+
+## Aproximação por custo de produção
+
+Execute com Python 3.12 ou posterior, a partir da raiz desta revisão.
+
+```sh
+python -m examples.custos --catalog examples/custos.csv --target examples/alvo.csv --copies 100 1000 --budget 45
+python -m examples.custos --copies 100 1000 --budget 45 --support-only
+```
+
+O catálogo é hipotético. Use uma cópia do CSV com um modelo por linha. Em `id` use um identificador único sem espaços. Em `unit` e `setup` informe os custos inteiros não negativos por exemplar e por preparação do modelo na mesma unidade, por exemplo centavos. Em `faces` separe as inscrições inteiras por espaços e repita as que ocorrem em mais de uma face. O orçamento é por jogo na mesma unidade. A preparação é cobrada uma vez por modelo usado na tiragem. Se o preço já a incluir, use zero em `setup`.
+
+No alvo, cada soma aparece em uma única linha. `total` é a frequência desejada e `doubles` conta quantas dessas ocorrências são duplas. Use contagens inteiras com uma escala comum. As demais somas têm massa zero. O programa compara tanto a soma isolada quanto a distribuição conjunta com o indicador de dupla. Outras regras simétricas podem usar `gfna.cost.evaluate` diretamente.
+
+O cálculo usa frações exatas e avalia todos os pares com repetição. O resultado minimiza variação total sob um teto de custo por jogo, com desempate por menor custo. Colchetes vazios indicam inviabilidade. A opção `--support-only` proíbe resultados de massa zero no alvo, mas admite deixar de produzir uma saída desejada. O programa gera ou substitui no diretório atual as fronteiras `cost-TIRAGEM-S.dat` e `cost-TIRAGEM-SD.dat` (sufixo `-fixed` com o filtro), com decimais para uso em gráficos. Os cálculos de decisão não usam os arredondamentos.
