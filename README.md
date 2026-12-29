@@ -131,3 +131,17 @@ dos testes de regressão matemática e operacional.
 ## Pacote instalável
 
 A versão atual está em [`dist/gfna-0.2.0-py3-none-any.whl`](dist/gfna-0.2.0-py3-none-any.whl). A versão 0.1.0 é mantida como registro histórico.
+
+## Síntese e censo de dados
+
+Execute na raiz desta revisão com Python 3.12 ou superior. As rodas de distribuição anteriores em `dist/` não contêm a extensão experimental.
+
+```sh
+python -m examples.sintese
+python -m examples.censo
+python -m unittest discover -s tests
+```
+
+O módulo `gfna.synthesis` fornece `uniform_counts` para calcular multiplicidades mínimas em sorteios uniformes, `difference` para identificar um resultado com massas diferentes e `dice_pairs` para enumerar pares de dados independentes de seis faces com rótulos inteiros de 1 até o limite indicado. A distribuição conjunta opcional inclui a soma e o teste de igualdade. Os cálculos usam massas racionais.
+
+O exemplo de deslocamento admite 18 cartas ou dois pares alternativos de dados com probabilidades de dupla 2/9 e 1/6. O censo verifica a recuperação exata de 377 distribuições de somas e 406 distribuições conjuntas para rótulos até 3. Para rótulos até 6, classifica 106.953 configurações sem executar a busca inversa para cada classe. As colunas são número de classes, classes unitárias, tamanho máximo e pares de configurações indistinguíveis. Os resultados se referem a modelos ideais sem memória.
