@@ -1,4 +1,4 @@
-# GFNA-Code 0.2.0 — protótipo de geradores físicos de números aleatórios
+# GFNA-Code 0.3.0 — protótipo de geradores físicos de números aleatórios
 
 Biblioteca Python experimental que implementa parte das propostas de formalização e de API do artigo sobre GFNA. Sem dependências de execução externas. Requer Python 3.12 ou superior (sintaxe nativa PEP 695). Não é uma biblioteca publicada no PyPI.
 
@@ -46,6 +46,45 @@ Cada ocorrência avaliada de um gerador representa um novo sorteio independente.
 
 A operação `d6.explode(lambda x: x == 6, limit=3)` permite até três lançamentos adicionais e acumula todos os valores. A expressão `d6.repeat(2).accumulate_while(lambda v: v[0] == v[1], limit=3)` repete o par inteiro quando ambos os valores coincidem. `repeat_until` exige um máximo de tentativas e devolve um objeto `Attempt` com leitura, sucesso e número de tentativas, preservando a massa de falhas.
 
+### Repetir, com o efeito declarado
+
+`roll_again` lança de novo enquanto a última leitura satisfaz a condição, até `limit` lançamentos adicionais. O argumento `effect` é obrigatório e diz o que fica valendo.
+
+```python
+low = lambda x: x <= 3
+d6.roll_again(low, limit=1, effect="replace")       # só a última, média 17/4
+d6.roll_again(low, limit=1, effect="add")           # a soma, média 21/4
+d6.roll_again(low, limit=1, effect="keep_highest")  # a maior, média 157/36
+d6.roll_again(low, limit=1, effect="keep_lowest")   # a menor, média 61/18
+```
+
+Em um grupo, como `d6.repeat(2)`, a condição recebe o vetor inteiro e todos são relançados. Com `replace`, o resultado continua a ser o vetor. Nos outros efeitos, cada tentativa vale a soma das leituras, ou o que a função opcional `score` calcular. `reroll_if`, `explode` e `accumulate_while` são atalhos para `roll_again`. `repeat_until` continua separado, porque devolve também o sucesso e o número de tentativas.
+
+### A peça, o lançamento e a leitura
+
+`Die(faces=[...])` cria de uma vez a peça, as marcas e a regra de leitura. Quando o mesmo lançamento é lido de mais de uma maneira, use os três elementos em separado.
+
+```python
+from gfna import Piece, ReadingRule
+
+tetra = Piece(faces=4, conditions="copo, feltro")
+number = ReadingRule([1, 2, 3, 4])
+marks = ReadingRule([1, 1, 0, 0])
+
+rest = tetra.throw(seed=42)      # lança uma vez
+a = rest.read(number)            # lê, sem lançar de novo
+b = rest.read(marks)
+assert a.origin == b.origin      # mesmo lançamento, mesma peça
+assert not a.same_reading(b)     # mas outra regra
+
+law = tetra.joint(number, marks).distribution()  # lei conjunta exata
+die = tetra.with_rule(number)                    # a forma curta
+```
+
+`same_reading` diz se a diferença entre duas leituras é zero por definição, o que exige a mesma origem e a mesma regra. Dois lançamentos com a mesma semente têm origens diferentes.
+
+`conditions` é um texto livre com as condições de lançamento, aceito também por `Die`, `Spinner` e `Binary`. Não entra em conta alguma, mas acompanha os pesos medidos e distingue duas fontes na comparação.
+
 ## Sessões com estado
 
 ```python
@@ -60,9 +99,9 @@ print(pool.readings, pool.sum())
 deck = Deck([1, 2, 3], seed=42)
 deck.shuffle()
 item = deck.draw()
-deck.reserve(item, until="fase 2")
+deck.reserve(item, until="fase 2", keep="item")
 deck.release(item)
-deck.return_item(item)   # devolve sem embaralhar
+deck.return_item(item, position="top")   # devolve sem embaralhar
 
 urn = Urn([1, 2])
 assert urn.experiment(2).sum().distribution().pmf == {3: 1}
@@ -70,7 +109,14 @@ assert urn.experiment(2).sum().distribution().pmf == {3: 1}
 
 O baralho e a urna mantêm identidades de itens mesmo quando valores se repetem. Um baralho é inicialmente ordenado: `shuffle()` inicia uma ordem aleatória. A urna sorteia uniformemente entre itens disponíveis. `draw(n, replace=True)` realiza novos sorteios com reposição; os resultados são observações (os itens não são transferidos ao estado retirado). `experiment(n)` descreve uma distribuição da população atual, sem alterar a sessão; para um baralho de ordem conhecida, use `randomize=False`.
 
-A seleção em `DicePool` retorna IDs locais ao conjunto. Estados de participação são ativo, congelado, reservado e descartado. Dados congelados continuam na soma. A condição de liberação de uma reserva e a decisão de continuar ou parar pertencem às regras do jogo; a sessão não interpreta automaticamente turnos, políticas humanas ou pontuação.
+A seleção em `DicePool` retorna IDs locais ao conjunto. Estados de participação são ativo, congelado, reservado e excluído. Dados congelados continuam na soma.
+
+- `pool.drop(ids)` exclui os números da soma e não mexe em estoque algum. `deck.discard(item)` manda a carta para o descarte.
+- `reserve(..., keep="item")` guarda o objeto até `release`. `reserve(..., keep="value")` devolve uma anotação (`Note`) com os números, e os objetos ficam livres. Em `DicePool`, o dado perde a leitura anotada e precisa ser lançado ou excluído antes da próxima soma, para que o número não conte duas vezes. `release(note)` devolve os números uma única vez.
+- `return_item` e `return_items` recebem `position="top"`, `position="bottom"` ou um lugar contado a partir de 1, no topo. Várias cartas entram em bloco, a primeira mais perto do topo. A urna não tem ordem e recusa o argumento.
+- Cada leitura de `DicePool` tem `origin`, e `deck.origin(item)` informa a retirada de que a carta saiu. Dados lançados juntos têm o mesmo `throw` e peças diferentes.
+
+ A condição de liberação de uma reserva e a decisão de continuar ou parar pertencem às regras do jogo; a sessão não interpreta automaticamente turnos, políticas humanas ou pontuação.
 
 ## Notação textual implementada
 
@@ -78,6 +124,7 @@ A seleção em `DicePool` retorna IDs locais ao conjunto. Estados de participaç
 - Operadores aritméticos: soma, diferença, produto e parênteses.
 - Coleções: `V(4D6)`, `SUM`, `MAX`, `MIN`, `PRODUCT`, `SORT`, `KH`, `KL`, `KTH`, `COUNT(x>=5,V(6D6))`.
 - Operações numéricas: `DIFF`, `ABS`, `CLAMP`, `CONCAT10`.
+- Repetição: `REPEAT(2D6,x<=3,1,KH)`, com `REPLACE`, `ADD`, `KH` ou `KL`. A condição é uma comparação com `x` ou `TRUE` e se aplica a cada dado, antes da soma. `V(REPEAT(4D6,x==1,1,REPLACE))` conserva as leituras.
 
 Não usa `eval`. A DSL é um subconjunto: declarações de estado, atribuições, `MAP` com funções arbitrárias e comandos de sessão são feitos pela API Python, não pelo parser atual.
 
@@ -89,13 +136,27 @@ Não usa `eval`. A DSL é um subconjunto: declarações de estado, atribuições
 - A biblioteca não é um motor completo de jogos: as regras de progressão de fase, informações privadas, invalidação da tentativa (BUST) e políticas de parada são responsabilidade da aplicação.
 - Amostragem realiza sorteios computacionais reproduzíveis, não medição de componentes físicos.
 
+## Mudanças em relação à versão 0.2.0
+
+As chamadas antigas continuam a funcionar como antes, com um `DeprecationWarning` quando deixam de dizer algo que a notação agora exige.
+
+| Antes | Agora |
+|---|---|
+| `pool.discard(ids)` | `pool.drop(ids)` |
+| `reserve(x, until)` | `reserve(x, until, keep="item")` |
+| `deck.return_item(item)` | `deck.return_item(item, position="bottom")` |
+
+Uma mudança não tem aviso: o estado de um dado excluído passou de `"discarded"` a `"dropped"`. Quem compara `Reading.status` com o nome antigo precisa atualizá-lo. Em cartas e bolas, `"discarded"` continua igual. As classes internas `Reroll` e `Accumulate`, de `gfna.core`, deram lugar a `RollAgain`.
+
 ## Validação
+
+`tests/test_forms.py` confere a repetição por enumeração de todas as sequências de lançamentos, a lei conjunta de duas leituras do mesmo lançamento, as origens, as reservas, as posições de devolução e as chamadas antigas.
 
 `tests/test_gfna.py` contém casos de referência matemáticos e operacionais: 2D6, dados de Sicherman, vantagem, seleção dos maiores, distribuições ponderadas, relançamento/explosão, dependência, urnas com/sem reposição, congelamento, identidade de componentes, restrições de ações, parser e reprodutibilidade. O arquivo `test-results.txt` registra a execução local.
 
 ## Tipagem e manutenção
 
-A versão 0.2.0 adota PEP 8 e PEP 257 para código, comentários e
+Desde a versão 0.2.0, o projeto adota PEP 8 e PEP 257 para código, comentários e
 docstrings; PEP 3107 e PEP 484 para parâmetros e retornos;
 PEP 526 para variáveis e atributos; PEP 544 para protocolos estruturais;
 PEP 585 e PEP 604 para coleções e uniões nativas; PEP 695 para
@@ -130,7 +191,7 @@ dos testes de regressão matemática e operacional.
 
 ## Pacote instalável
 
-A versão atual está em [`dist/gfna-0.2.0-py3-none-any.whl`](dist/gfna-0.2.0-py3-none-any.whl). A versão 0.1.0 é mantida como registro histórico.
+A versão 0.3.0 ainda não tem pacote em `dist/`. O mais recente é o da versão 0.2.0, em [`dist/gfna-0.2.0-py3-none-any.whl`](dist/gfna-0.2.0-py3-none-any.whl). A versão 0.1.0 é mantida como registro histórico.
 
 ## Síntese e censo de dados
 

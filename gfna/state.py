@@ -9,7 +9,7 @@ physical randomness.
 
 from __future__ import annotations
 
-import uuid
+import warnings
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, replace
@@ -28,11 +28,14 @@ from .core import (
     _nonneg,
     _rng,
 )
+from .pieces import Origin, _token
 
-type ReadingStatus = Literal["active", "frozen", "reserved", "discarded"]
+type ReadingStatus = Literal["active", "frozen", "reserved", "dropped"]
 type ItemStatus = Literal[
     "available", "drawn", "reserved", "discarded", "removed"
 ]
+type ReserveKind = Literal["item", "value"]
+type Position = Literal["top", "bottom"] | int
 type SelectionPolicy = Callable[[tuple[Reading, ...], int], Iterable[int]]
 
 
@@ -45,13 +48,48 @@ class Reading:
     value: int | None = None
     status: ReadingStatus = "active"
     reserved_until: object = None
+    origin: Origin | None = None
+
+
+@dataclass(frozen=True)
+class Note:
+    """Numbers written down for later, while their objects stay free."""
+
+    values: tuple[int, ...]
+    origins: tuple[Origin, ...]
+    until: object = None
+
+
+def _keeps_value(keep: ReserveKind | None) -> bool:
+    """Interpret what a reservation keeps.
+
+    Omitting it still reserves the object, as in earlier versions.
+    """
+    if keep is None:
+        warnings.warn(
+            'say what to reserve: keep="item" or keep="value"',
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return False
+    if keep not in ("item", "value"):
+        raise ValueError(f"cannot reserve {keep!r}")
+    return keep == "value"
+
+
+def _settle(notes: list[Note], note: Note) -> tuple[int, ...]:
+    """Take an outstanding note off the list and return its numbers."""
+    if note not in notes:
+        raise ValueError("note is not outstanding in this session")
+    notes.remove(note)
+    return note.values
 
 
 class DicePool:
     """Manage identified dice.
 
-    Identified dice; frozen values contribute to score, discarded ones
-    don't.
+    Identified dice; frozen values contribute to score, dropped ones
+    don't. All dice of one roll share a throw in their origins.
     """
 
     def __init__(
@@ -82,11 +120,18 @@ class DicePool:
         }
         self._rng: RandomSource = _rng(seed, rng)
         self._stopped: bool = False
+        self._owner: str = _token()
+        self._notes: list[Note] = []
 
     @property
     def readings(self) -> tuple[Reading, ...]:
         """Return immutable snapshots in stable die identifier order."""
         return tuple(self._readings.values())
+
+    @property
+    def notes(self) -> tuple[Note, ...]:
+        """Return the reserved values not yet released."""
+        return tuple(self._notes)
 
     def _ids(
         self, ids: Iterable[int], allowed: Collection[str] | None = None
@@ -160,10 +205,12 @@ class DicePool:
         # Build new snapshots before committing the batch. A failed draw
         # cannot leave half of the readings updated, though the PRNG may
         # already have advanced.
+        throw = _token()
         new: list[Reading] = [
             replace(
                 self._readings[i],
                 value=self._readings[i].die.sample(rng=self._rng),
+                origin=Origin(throw, f"{self._owner}/{i}"),
             )
             for i in ids
         ]
@@ -228,26 +275,103 @@ class DicePool:
         """Make previously frozen dice eligible for subsequent rolls."""
         self._change(ids, ("frozen",), "active")
 
+    def drop(self, ids: Iterable[int]) -> None:
+        """Take selected readings out of the score.
+
+        The dice stay on the table and no population changes. A new
+        attempt brings them back.
+        """
+        self._change(ids, ("active", "frozen"), "dropped")
+
     def discard(self, ids: Iterable[int]) -> None:
-        """Exclude selected dice from the current attempt and score."""
-        self._change(ids, ("active", "frozen"), "discarded")
+        """Call drop, under its former name.
 
-    def reserve(self, ids: Iterable[int], until: object = None) -> None:
-        """Reserve components.
-
-        Set observed components aside until the caller releases them.
+        Discarding is what happens to a card that goes to a pile.
         """
-        self._change(
-            ids, ("active", "frozen"), "reserved", until, require_reading=True
+        warnings.warn(
+            "use drop() to take dice out of the score",
+            DeprecationWarning,
+            stacklevel=2,
         )
+        self.drop(ids)
 
-    def release(self, ids: Iterable[int]) -> None:
-        """Release reserved components.
+    @overload
+    def reserve(
+        self,
+        ids: Iterable[int],
+        until: object = None,
+        *,
+        keep: Literal["item"] | None = None,
+    ) -> None: ...
 
-        Caller/rule checks reservation condition; release rejoins active
-        set.
+    @overload
+    def reserve(
+        self,
+        ids: Iterable[int],
+        until: object = None,
+        *,
+        keep: Literal["value"],
+    ) -> Note: ...
+
+    def reserve(
+        self,
+        ids: Iterable[int],
+        until: object = None,
+        *,
+        keep: ReserveKind | None = None,
+    ) -> Note | None:
+        """Reserve observed dice, or only their numbers.
+
+        With keep="item" the dice are set aside until released. With
+        keep="value" the numbers move to a note, and the dice become
+        active without a reading, so no number can count twice.
         """
-        self._change(ids, ("reserved",), "active")
+        if not _keeps_value(keep):
+            self._change(
+                ids,
+                ("active", "frozen"),
+                "reserved",
+                until,
+                require_reading=True,
+            )
+            return None
+        ids = self._ids(ids, ("active", "frozen"))
+        values: list[int] = []
+        origins: list[Origin] = []
+        for i in ids:
+            r = self._readings[i]
+            if r.value is None or r.origin is None:
+                raise ValueError(
+                    "action requires previously observed readings"
+                )
+            values.append(r.value)
+            origins.append(r.origin)
+        note = Note(tuple(values), tuple(origins), until)
+        self._notes.append(note)
+        self._readings.update(
+            (i, Reading(i, self._readings[i].die)) for i in ids
+        )
+        return note
+
+    @overload
+    def release(self, reserved: Iterable[int]) -> None: ...
+
+    @overload
+    def release(self, reserved: Note) -> tuple[int, ...]: ...
+
+    def release(
+        self, reserved: Iterable[int] | Note
+    ) -> tuple[int, ...] | None:
+        """Release reserved dice, or the numbers of a note.
+
+        Caller/rule checks reservation condition. Dice rejoin the active
+        set; the numbers of a note are returned once, for the caller to
+        use.
+        """
+        if isinstance(reserved, Note):
+            return _settle(self._notes, reserved)
+        self._change(reserved, ("reserved",), "active")
+        return None
 
     def replace_face(self, die_id: int, index: int, value: int) -> None:
         """Change a die face immutably.
@@ -294,18 +418,22 @@ class DicePool:
     def restart(self) -> None:
         """Start a new attempt.
 
-        Begin a new attempt, restoring discarded/frozen dice and
-        clearing reads.
+        Begin a new attempt, restoring dropped/frozen dice and clearing
+        reads.
 
         Reserved dice remain reserved; their values are retained until
-        release.
+        release. Notes remain outstanding.
         """
         self._readings = {
             i: (
                 r
                 if r.status == "reserved"
                 else replace(
-                    r, value=None, status="active", reserved_until=None
+                    r,
+                    value=None,
+                    status="active",
+                    reserved_until=None,
+                    origin=None,
                 )
             )
             for i, r in self._readings.items()
@@ -396,7 +524,7 @@ class Population:
         self._rng: RandomSource = _rng(seed, rng)
         # Ownership is independent of the pseudo-random sequence: two
         # populations with the same seed must still have different IDs.
-        token = uuid.uuid4().hex
+        token = _token()
         self._items: dict[int, Item] = {
             i: Item(i, _int(v), token) for i, v in enumerate(values)
         }
@@ -405,6 +533,8 @@ class Population:
             i: "available" for i in self._items
         }
         self._reserved_until: dict[int, object] = {}
+        self._origins: dict[int, Origin] = {}
+        self._notes: list[Note] = []
 
     @property
     def available(self) -> tuple[Item, ...]:
@@ -413,6 +543,18 @@ class Population:
         Return the currently available items in their stored order.
         """
         return tuple(self._items[i] for i in self._available)
+
+    @property
+    def notes(self) -> tuple[Note, ...]:
+        """Return the reserved values not yet released."""
+        return tuple(self._notes)
+
+    def origin(self, item: Item) -> Origin:
+        """Return the draw that last took this item out."""
+        i = self._validate(item)
+        if i not in self._origins:
+            raise ValueError("item has not been drawn")
+        return self._origins[i]
 
     def items(self, status: ItemStatus | None = None) -> tuple[Item, ...]:
         """Return items filtered by lifecycle status, if supplied."""
@@ -445,8 +587,12 @@ class Population:
         allowed: Collection[str],
         dest: ItemStatus,
         until: object = None,
+        index: int | None = None,
     ) -> None:
-        """Move an item between states and maintain its availability."""
+        """Move an item between states and maintain its availability.
+
+        An item made available enters at the index, or at the end.
+        """
         i = self._validate(item)
         if self._status[i] not in allowed:
             raise ValueError(
@@ -457,22 +603,65 @@ class Population:
         if self._status[i] == "available":
             self._available.remove(i)
         if dest == "available":
-            self._available.append(i)
+            end = len(self._available)
+            self._available.insert(end if index is None else index, i)
         self._status[i] = dest
         self._reserved_until.pop(i, None)
         if dest == "reserved":
             self._reserved_until[i] = until
 
-    def reserve(self, item: Item, until: object = None) -> None:
-        """Reserve components.
+    @overload
+    def reserve(
+        self,
+        item: Item,
+        until: object = None,
+        *,
+        keep: Literal["item"] | None = None,
+    ) -> None: ...
 
-        Set observed components aside until the caller releases them.
+    @overload
+    def reserve(
+        self, item: Item, until: object = None, *, keep: Literal["value"]
+    ) -> Note: ...
+
+    def reserve(
+        self,
+        item: Item,
+        until: object = None,
+        *,
+        keep: ReserveKind | None = None,
+    ) -> Note | None:
+        """Reserve a drawn item, or only its number.
+
+        With keep="item" the item is set aside until released. With
+        keep="value" the number moves to a note, and the item stays
+        drawn, free to be returned or discarded.
         """
-        self._transition(item, ("drawn",), "reserved", until)
+        if not _keeps_value(keep):
+            self._transition(item, ("drawn",), "reserved", until)
+            return None
+        i = self._validate(item)
+        if self._status[i] != "drawn":
+            raise ValueError(f"item {i} is {self._status[i]}, not drawn")
+        origin = self._origins[i]
+        if any(origin in note.origins for note in self._notes):
+            raise ValueError(f"the number of item {i} is already reserved")
+        note = Note((item.value,), (origin,), until)
+        self._notes.append(note)
+        return note
 
-    def release(self, item: Item) -> None:
-        """Return a reserved item to the drawn state."""
-        self._transition(item, ("reserved",), "drawn")
+    @overload
+    def release(self, reserved: Item) -> None: ...
+
+    @overload
+    def release(self, reserved: Note) -> tuple[int, ...]: ...
+
+    def release(self, reserved: Item | Note) -> tuple[int, ...] | None:
+        """Return a reserved item to the drawn state, or read a note."""
+        if isinstance(reserved, Note):
+            return _settle(self._notes, reserved)
+        self._transition(reserved, ("reserved",), "drawn")
+        return None
 
     def discard(self, item: Item) -> None:
         """Discard a drawn item without returning it."""
@@ -482,36 +671,55 @@ class Population:
         """Remove an eligible item from circulation."""
         self._transition(item, ("available", "drawn", "discarded"), "removed")
 
-    def return_item(self, item: Item, *, from_removed: bool = False) -> None:
-        """Return an item.
+    def _place(self, position: Position | None) -> int:
+        """Convert a return position to an index of the sequence."""
+        raise NotImplementedError
 
-        Restore a drawn or discarded item to the available sequence.
+    def return_item(
+        self,
+        item: Item,
+        *,
+        position: Position | None = None,
+        from_removed: bool = False,
+    ) -> None:
+        """Return an item, without shuffling.
+
+        In a deck, position is "top", "bottom" or a place counted from
+        one at the top. An urn has no order and takes no position.
         """
-        allowed: tuple[ItemStatus, ...] = (
-            ("drawn", "discarded", "removed")
-            if from_removed
-            else ("drawn", "discarded")
-        )
-        self._transition(item, allowed, "available")
+        self._restore((item,), self._place(position), from_removed)
 
     def return_items(
-        self, items: Iterable[Item], *, from_removed: bool = False
+        self,
+        items: Iterable[Item],
+        *,
+        position: Position | None = None,
+        from_removed: bool = False,
     ) -> None:
-        """Return a batch of items.
+        """Return a batch of items, without shuffling.
 
         Validate the whole batch, then return items in supplied order.
+        They enter as one block, the first item nearest the top.
         """
-        items = tuple(items)
+        self._restore(tuple(items), self._place(position), from_removed)
+
+    def _restore(
+        self, items: tuple[Item, ...], index: int, from_removed: bool
+    ) -> None:
+        """Insert a validated batch in the available sequence."""
         ids = [self._validate(item) for item in items]
         if len(set(ids)) != len(ids):
             raise ValueError("duplicate item")
         allowed = {"drawn", "discarded"} | (
             {"removed"} if from_removed else set()
         )
-        if any(self._status[i] not in allowed for i in ids):
-            raise ValueError("at least one item cannot be returned")
-        for item in items:
-            self.return_item(item, from_removed=from_removed)
+        for i in ids:
+            if self._status[i] not in allowed:
+                raise ValueError(
+                    f"item {i} is {self._status[i]} and cannot be returned"
+                )
+        for offset, item in enumerate(items):
+            self._transition(item, allowed, "available", index=index + offset)
 
     def shuffle(self) -> None:
         """Randomize available item order.
@@ -544,6 +752,7 @@ class Population:
         n = 1 if n is None else _nonneg(n)
         self._check_draw(n, replace)
         out: list[Item] = []
+        draw = _token()
         for _ in range(n):
             if replace:
                 # This is an observation, not an item transfer.
@@ -552,6 +761,8 @@ class Population:
                 index = self._take_index()
                 i = self._available.pop(index)
                 self._status[i] = "drawn"
+                owner = self._items[i].owner
+                self._origins[i] = Origin(draw, f"{owner}/{i}")
             out.append(self._items[i])
         if replace and n and isinstance(self, Deck):
             # Return plus mixing; do not imply a separate RETURN is
@@ -589,11 +800,35 @@ class Deck(Population):
     """Model an ordered population.
 
     Ordered population: call shuffle() before drawing a randomized deck.
+    The first available item is the top.
     """
 
     def _take_index(self) -> int:
         """Select the index of the item to be removed next."""
         return 0
+
+    def _place(self, position: Position | None) -> int:
+        """Convert a return position to an index of the sequence.
+
+        Omitting it still means the bottom, as in earlier versions.
+        """
+        end = len(self._available)
+        if position is None:
+            warnings.warn(
+                'say where to return: position="top", "bottom" or a place',
+                DeprecationWarning,
+                stacklevel=3,
+            )
+            return end
+        if position == "top":
+            return 0
+        if position == "bottom":
+            return end
+        if type(position) is not int or not 1 <= position <= end + 1:
+            raise ValueError(
+                f'position must be "top", "bottom" or from 1 to {end + 1}'
+            )
+        return position - 1
 
 
 class Urn(Population):
@@ -606,6 +841,12 @@ class Urn(Population):
     def _take_index(self) -> int:
         """Select the index of the item to be removed next."""
         return self._rng.randrange(len(self._available))
+
+    def _place(self, position: Position | None) -> int:
+        """Reject a position: an urn keeps no order."""
+        if position is not None:
+            raise ValueError("an urn has no positions")
+        return len(self._available)
 
     def experiment(
         self, n: int = 1, *, replace: bool = False, randomize: bool = True

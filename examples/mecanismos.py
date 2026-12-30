@@ -39,7 +39,7 @@ def main() -> None:
     deck.shuffle()
     item = deck.draw()
     deck.discard(item)
-    deck.return_item(item)
+    deck.return_item(item, position="bottom")
     assert len(deck.available) == 3
     urn = Urn([1, 2])
     print("Sem reposição:", urn.experiment(2).sum().distribution().pmf)
