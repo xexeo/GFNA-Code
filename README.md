@@ -192,3 +192,13 @@ Na raiz, Python 3.12+ e biblioteca padrão. Saídas de referência em `results/`
 | `python -m examples.otimo` | CSV do estudo de aproximação. A última linha de cada execução é uma instância, sem rodapé |
 
 Em otimo.csv, uniform é o alvo de dois dados uniformes convencionais de m faces, shift transfere uma ocorrência da soma 2 para 3. Divida arithmetic, relaxed, optimum, single e multi por denom para obter distâncias. O orçamento é a soma dos tamanhos dos suportes individuais. Os campos a e b são sequências de inscrições, que devem ser lidas como texto. Os tempos em microssegundos separam oráculo (incluindo geração dos dados), inicialização por descida e busca com limites. A checagem posterior dos limites fica fora dos tempos. Os contadores visited e warm_calls medem etapas diferentes e podem incluir pares comuns.
+
+## Fabricação com inscrições livres
+
+Execute na raiz, em ordem, com Python 3.12 ou superior. Os dois primeiros comandos usam a biblioteca padrão. A auditoria opcional usa NumPy (execução de referência com Python 3.14.5 e NumPy 2.5.3, sem -O).
+
+1. `python -m examples.producao` calcula os mínimos por par de produtos e as fronteiras preço–erro nas cinco tiragens do catálogo arquivado. O programa usa o alvo da corrida em alvo.csv e as duas planilhas tgc. A base 512 e os índices de expoentes pressupõem no máximo 20 faces e valores de 1 a 20.
+2. `python -m examples.suportes` verifica as contagens de equipamentos admissíveis por uma decomposição em suportes compatíveis.
+3. `python -m examples.confere_producao` verifica histogramas por produto matricial, testemunhas, número de empates, preços e dominância. Compartilha os dados e a geração das marcações com o cálculo principal.
+
+Os arquivos results/production-*.csv são reescritos. Em blocks e frontier, fixed é o catálogo de 11 modelos e free inclui D4, D6 e D8 personalizados (C4, C6, C8) com valores de 1 a 6 e repetições. D indica estoque. strict=1 exclui resultados ausentes do alvo, sem obrigar que todos os demais ocorram. O campo tv vazio indica inviabilidade. ties conta empates no bloco. O preço usd é por jogo. A fronteira guarda uma testemunha por ponto. Em support, tested e compatible contam pares de suportes e designs conta pares de produtos marcados. Os CSV se referem a escolhas de fabricação, incluindo alternativas com a mesma lei. Nenhum preço é atualizado pela rede.
