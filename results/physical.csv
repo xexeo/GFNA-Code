@@ -1,0 +1,13 @@
+example,parameter,result
+stickers,1,5.3190
+stickers,10,0.8634
+stickers,45,0.4885
+stickers,46,0.5910
+stickers,90,0.4885
+stickers,100,0.4497
+rise_mm,0,3.3137
+rise_mm,1,2.8995
+rise_mm,2,2.4853
+doubles,0,1/6
+doubles,1/5,1/3
+doubles,1,1
