@@ -1,0 +1,6 @@
+item,basis,gbp,ratio,premium
+base,price,4,1,0
+potion,price,20,5,16
+potion,reference,25,6.25,21
+skull,price,30,7.5,26
+glass,price,60,15,56
