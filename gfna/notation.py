@@ -5,7 +5,8 @@ notation.
 
 No eval, Python execution, stateful assignments, or arbitrary callable
 syntax. D/R/B repeated generators aggregate by default; V(...) requests
-raw readings.
+raw readings. REPEAT(nG, p, L, e) applies its condition to each of the n
+readings of G, never to their total.
 """
 
 from __future__ import annotations
@@ -15,7 +16,15 @@ import re
 from collections.abc import Callable, Hashable
 from typing import cast
 
-from .core import Binary, Constant, Die, Expr, Spinner, concat10
+from .core import (
+    Binary,
+    Constant,
+    Die,
+    Effect,
+    Expr,
+    Spinner,
+    concat10,
+)
 
 _TOKEN = re.compile(
     r"\s*(?i:(CONCAT10|\d+|[A-Za-z_]+|>=|<=|==|!=|[+*\-(),\[\]:<>]))"
@@ -28,6 +37,12 @@ _CMP: dict[str, Callable[[int, int], bool]] = {
     "!=": operator.ne,
     ">": operator.gt,
     "<": operator.lt,
+}
+_EFFECTS: dict[str, Effect] = {
+    "REPLACE": "replace",
+    "ADD": "add",
+    "KH": "keep_highest",
+    "KL": "keep_lowest",
 }
 
 
@@ -138,6 +153,13 @@ class _Parser:
 
     def generator(self, count: int = 1, vector: bool = False) -> ParsedExpr:
         """Parse a generator and choose aggregate or vector readings."""
+        # Raw vectors preserve the readings of each independent draw;
+        # ordinary notation aggregates them using the additive identity.
+        repeated = self.source().repeat(count)
+        return repeated if vector else repeated.sum()
+
+    def source(self) -> Expr[int]:
+        """Parse one generator, without its multiplicity."""
         kind = self.take()
         g: Expr[int]
         if kind == "D":
@@ -154,9 +176,42 @@ class _Parser:
             g = Binary()
         else:
             raise NotationError(f"expected D, R or B, got {kind}")
-        # Raw vectors preserve the readings of each independent draw;
-        # ordinary notation aggregates them using the additive identity.
-        repeated = g.repeat(count)
+        return g
+
+    def condition(self) -> Callable[[int], bool]:
+        """Parse a comparison on one reading x."""
+        self.take("X")
+        comparator = self.take()
+        if comparator not in _CMP:
+            raise NotationError("expected a comparison after x")
+        limit = self.integer()
+        return lambda x: _CMP[comparator](x, limit)
+
+    def repetition(self, vector: bool = False) -> ParsedExpr:
+        """Parse the arguments of REPEAT, after its name.
+
+        Each reading is repeated on its own before any aggregation.
+        """
+        self.take("(")
+        count = self.integer() if (self.peek() or "").isdigit() else 1
+        source = self.source()
+        self.take(",")
+        predicate = (
+            (lambda x: True) if self.accept("TRUE") else self.condition()
+        )
+        self.take(",")
+        limit = self.integer()
+        self.take(",")
+        effect = self.take()
+        if effect not in _EFFECTS:
+            raise NotationError(
+                f"expected REPLACE, ADD, KH or KL, found {effect}"
+            )
+        self.take(")")
+        again = source.roll_again(
+            predicate, limit=limit, effect=_EFFECTS[effect]
+        )
+        repeated = again.repeat(count)
         return repeated if vector else repeated.sum()
 
     def faces(self) -> tuple[list[int], list[int] | None]:
@@ -187,8 +242,11 @@ class _Parser:
     def raw_vector(self) -> Expr[tuple[int, ...]]:
         """Parse unaggregated readings.
 
-        Parse an unaggregated generator with optional multiplicity.
+        Parse an unaggregated generator with optional multiplicity, or
+        a repetition of one.
         """
+        if self.accept("REPEAT"):
+            return _vector(self.repetition(True))
         count = self.integer() if (self.peek() or "").isdigit() else 1
         if self.peek() not in ("D", "R", "B"):
             raise NotationError(
@@ -219,6 +277,8 @@ class _Parser:
         # Named operations are explicitly whitelisted. No code or
         # arbitrary user-defined function is executed by the parser.
         name = self.take()
+        if name == "REPEAT":
+            return self.repetition()
         self.take("(")
         if name == "V":
             result = self.raw_vector()
@@ -248,15 +308,9 @@ class _Parser:
                 else v.kth(k)
             )
         elif name == "COUNT":
-            self.take("X")
-            comparator = self.take()
-            if comparator not in _CMP:
-                raise NotationError("COUNT requires a comparison after x")
-            limit = self.integer()
+            predicate = self.condition()
             self.take(",")
-            result = _vector(self.expr()).count(
-                lambda x: _CMP[comparator](x, limit)
-            )
+            result = _vector(self.expr()).count(predicate)
         elif name == "DIFF":
             a = _scalar(self.expr())
             self.take(",")

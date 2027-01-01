@@ -211,12 +211,12 @@ class StateTests(unittest.TestCase):
         p.roll([0])
         self.assertEqual(p.readings[0].status, "active")
 
-    def test_discard_and_reservation(self) -> None:
-        """Keep reservations across restarts and exclude discards."""
+    def test_drop_and_reservation(self) -> None:
+        """Keep reservations across restarts and exclude drops."""
         p = DicePool(3, seed=4)
         p.roll()
-        p.reserve([0], until=2)
-        p.discard([1])
+        p.reserve([0], until=2, keep="item")
+        p.drop([1])
         self.assertEqual(len(p.values()), 1)
         p.restart()
         self.assertEqual(p.readings[0].status, "reserved")
@@ -277,16 +277,16 @@ class StateTests(unittest.TestCase):
         a = d.draw()
         b = d.draw()
         self.assertEqual((a.value, b.value), (1, 2))
-        d.reserve(a)
+        d.reserve(a, keep="item")
         d.discard(b)
         self.assertEqual(len(d.available), 1)
         d.release(a)
-        d.return_item(a)
+        d.return_item(a, position="bottom")
         self.assertEqual([x.value for x in d.available], [3, 1])
-        d.return_item(b)
+        d.return_item(b, position="bottom")
         self.assertEqual(len(d.available), 3)
         with self.assertRaises(ValueError):
-            d.return_item(b)
+            d.return_item(b, position="bottom")
         self.assertEqual(len(d.available), 3)
 
     def test_deck_unshuffled_known_state(self) -> None:
@@ -333,12 +333,12 @@ class StateTests(unittest.TestCase):
             d.draw(3)
         self.assertEqual(len(d.available), 2)
         with self.assertRaises(ValueError):
-            d.return_item(d2.draw())
+            d.return_item(d2.draw(), position="top")
         a = d.draw()
         d.remove(a)
         with self.assertRaises(ValueError):
-            d.return_item(a)
-        d.return_item(a, from_removed=True)
+            d.return_item(a, position="top")
+        d.return_item(a, position="top", from_removed=True)
         self.assertEqual(len(d.available), 2)
 
 

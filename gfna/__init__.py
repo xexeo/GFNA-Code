@@ -10,6 +10,7 @@ from .core import (
     Constant,
     Die,
     Distribution,
+    Effect,
     ExactLimitError,
     Expr,
     Masses,
@@ -23,13 +24,17 @@ from .core import (
     vector,
 )
 from .notation import NotationError, parse
+from .pieces import Observation, Origin, Piece, ReadingRule, Rest
 from .state import (
     Deck,
     DicePool,
     Item,
     ItemStatus,
+    Note,
+    Position,
     Reading,
     ReadingStatus,
+    ReserveKind,
     SelectionPolicy,
     Urn,
 )
@@ -41,8 +46,11 @@ __all__ = [
     "Seed",
     "Masses",
     "Predicate",
+    "Effect",
     "ReadingStatus",
     "ItemStatus",
+    "ReserveKind",
+    "Position",
     "SelectionPolicy",
     "Source",
     "Constant",
@@ -52,14 +60,20 @@ __all__ = [
     "Binary",
     "Attempt",
     "ExactLimitError",
+    "Piece",
+    "ReadingRule",
+    "Rest",
+    "Observation",
+    "Origin",
     "vector",
     "concat10",
     "DicePool",
     "Reading",
+    "Note",
     "Deck",
     "Urn",
     "Item",
     "parse",
     "NotationError",
 ]
-__version__: str = "0.2.0"
+__version__: str = "0.3.0"

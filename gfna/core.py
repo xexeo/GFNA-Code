@@ -19,12 +19,13 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 from math import lcm, prod
-from typing import Protocol, Self, cast, overload
+from typing import Literal, Protocol, Self, cast, overload
 
 type Weight = int | float | str | Fraction | Decimal
 type Seed = int | float | str | bytes | bytearray | None
 type Masses[T: Hashable] = dict[T, Fraction]
 type Predicate[T] = Callable[[T], bool]
+type Effect = Literal["replace", "add", "keep_highest", "keep_lowest"]
 
 F = Fraction
 
@@ -125,6 +126,13 @@ def _normalize(weights: Iterable[Weight]) -> tuple[Fraction, ...]:
     if not probs or any(w < 0 for w in probs) or total <= 0:
         raise ValueError("weights must be nonnegative with a positive total")
     return tuple(w / total for w in probs)
+
+
+def _conditions(text: str | None) -> str | None:
+    """Validate the optional description of the launch conditions."""
+    if text is not None and not isinstance(text, str):
+        raise TypeError("conditions must be a string or None")
+    return text
 
 
 def _rng(
@@ -354,6 +362,11 @@ def _pick(
     return tuple(sorted(v, reverse=high)[:k])
 
 
+def _score(v: object) -> int:
+    """Read a number, or add up the readings of a group."""
+    return _sum_vec(v) if isinstance(v, tuple) else _int(v)
+
+
 class Expr[T: Hashable]:
     """Base class of a typed, immutable experiment description.
 
@@ -538,6 +551,53 @@ class Expr[T: Hashable]:
             raise ValueError("low > high")
         return self.map(lambda x: min(high, max(low, _int(x))))
 
+    @overload
+    def roll_again(
+        self,
+        predicate: Predicate[T],
+        *,
+        limit: int,
+        effect: Literal["replace"],
+    ) -> Expr[T]: ...
+
+    @overload
+    def roll_again(
+        self,
+        predicate: Predicate[T],
+        *,
+        limit: int,
+        effect: Literal["add", "keep_highest", "keep_lowest"],
+        score: Callable[[T], int] | None = None,
+    ) -> Expr[int]: ...
+
+    def roll_again(
+        self,
+        predicate: Predicate[T],
+        *,
+        limit: int,
+        effect: Effect,
+        score: Callable[[T], int] | None = None,
+    ) -> Expr[T] | Expr[int]:
+        """Repeat while the last outcome satisfies the predicate.
+
+        The limit counts additional draws. The effect states which
+        outcomes stand: only the last one (replace), all of them (add),
+        the highest or the lowest. Except for replace, each outcome is
+        scored first; by default a group scores the sum of its readings.
+        The number of draws depends on the predicate and the limit,
+        never on the effect.
+        """
+        limit = _nonneg(limit, "limit")
+        if effect == "replace":
+            if score is not None:
+                raise ValueError("replace keeps the outcome; score it later")
+            return RollAgain(self, predicate, limit, _same, None)
+        if effect not in _MERGE:
+            raise ValueError(f"unknown effect {effect!r}")
+        return RollAgain(
+            self, predicate, limit, score or _score, _MERGE[effect]
+        )
+
     def reroll_if(
         self,
         predicate: Predicate[T],
@@ -548,7 +608,9 @@ class Expr[T: Hashable]:
 
         Replace qualifying outcomes at most times, keeping the last one.
         """
-        return Reroll(self, predicate, _nonneg(times, "times"))
+        return self.roll_again(
+            predicate, limit=_nonneg(times, "times"), effect="replace"
+        )
 
     def repeat_until(
         self,
@@ -574,7 +636,9 @@ class Expr[T: Hashable]:
 
         Accumulate integer readings; limit counts additional draws.
         """
-        return Accumulate(self, predicate, _int, _nonneg(limit, "limit"))
+        return self.roll_again(
+            predicate, limit=limit, effect="add", score=_int
+        )
 
     def accumulate_while(
         self,
@@ -587,7 +651,9 @@ class Expr[T: Hashable]:
 
         Repeat whole experiments and accumulate the score of each draw.
         """
-        return Accumulate(self, predicate, score, _nonneg(limit, "limit"))
+        return self.roll_again(
+            predicate, limit=limit, effect="add", score=score
+        )
 
     def __add__(self: Expr[int], other: Expr[int] | int) -> Expr[int]:
         """Add two independently evaluated scalar operands."""
@@ -639,6 +705,19 @@ def _scalar_mul(a: int, b: int) -> int:
     return _int(a) * _int(b)
 
 
+def _same[T](x: T) -> T:
+    """Return the outcome unchanged."""
+    return x
+
+
+# How each numeric effect joins the kept score and the new one.
+_MERGE: dict[str, Callable[[int, int], int]] = {
+    "add": _scalar_add,
+    "keep_highest": max,
+    "keep_lowest": min,
+}
+
+
 def _as_expr[T: Hashable](x: Expr[T] | T) -> Expr[T]:
     """Lift a constant into an experiment.
 
@@ -676,10 +755,15 @@ class Source(Expr[int]):
     Distinct positions may share the same numeric reading. Exact
     evaluation aggregates their masses; sampling first selects an
     elementary position.
+
+    The probabilities hold under the launch conditions, an optional
+    description that enters no calculation. Sources measured under
+    different conditions are different sources.
     """
 
     readings: tuple[int, ...]
     probabilities: tuple[Fraction, ...]
+    conditions: str | None = None
 
     def __post_init__(self) -> None:
         """Validate the constructed source.
@@ -698,6 +782,7 @@ class Source(Expr[int]):
             )
         for x in self.readings:
             _int(x)
+        _conditions(self.conditions)
         if (
             any(p < 0 for p in self.probabilities)
             or sum(self.probabilities) != 1
@@ -733,6 +818,7 @@ class Die(Source):
         *,
         faces: Iterable[int] | None = None,
         weights: Iterable[Weight] | None = None,
+        conditions: str | None = None,
     ) -> None:
         """Initialize the instance.
 
@@ -750,7 +836,7 @@ class Die(Source):
             assert faces is not None  # Guaranteed by the exclusive-or check.
             readings = tuple(faces)
         face_weights = (1,) * len(readings) if weights is None else weights
-        super().__init__(readings, _normalize(face_weights))
+        super().__init__(readings, _normalize(face_weights), conditions)
 
     @property
     def faces(self) -> tuple[int, ...]:
@@ -768,7 +854,11 @@ class Die(Source):
         _nonneg(index, "index")
         faces = list(self.faces)
         faces[index] = _int(value)
-        return Die(faces=faces, weights=self.probabilities)
+        return Die(
+            faces=faces,
+            weights=self.probabilities,
+            conditions=self.conditions,
+        )
 
 
 class Spinner(Source):
@@ -782,11 +872,12 @@ class Spinner(Source):
         values: Iterable[int],
         *,
         weights: Iterable[Weight] | None = None,
+        conditions: str | None = None,
     ) -> None:
         """Create a weighted finite source from the sector readings."""
         readings = tuple(values)
         sector_weights = (1,) * len(readings) if weights is None else weights
-        super().__init__(readings, _normalize(sector_weights))
+        super().__init__(readings, _normalize(sector_weights), conditions)
 
 
 class Binary(Source):
@@ -796,10 +887,15 @@ class Binary(Source):
     one.
     """
 
-    def __init__(self, p: Weight = F(1, 2)) -> None:
+    def __init__(
+        self,
+        p: Weight = F(1, 2),
+        *,
+        conditions: str | None = None,
+    ) -> None:
         """Create complementary masses for zero and one."""
         probability = _rational(p)
-        super().__init__((0, 1), (1 - probability, probability))
+        super().__init__((0, 1), (1 - probability, probability), conditions)
 
 
 @dataclass(frozen=True)
@@ -931,57 +1027,70 @@ class Bind[A: Hashable, B: Hashable](Expr[B]):
 
 
 @dataclass(frozen=True)
-class Reroll[T: Hashable](Expr[T]):
-    """Model bounded conditional relaunches.
+class RollAgain[T: Hashable, U: Hashable](Expr[U]):
+    """Repeat while the last outcome satisfies a predicate.
 
-    Replace qualifying observations up to a bounded additional draw
-    count.
+    Each outcome is read, and merge joins the kept result with the new
+    one. Without merge, the new result replaces the earlier ones.
     """
 
     child: Expr[T]
     predicate: Predicate[T]
-    times: int
+    limit: int
+    read: Callable[[T], U]
+    merge: Callable[[U, U], U] | None
 
-    def _sample(self, rng: RandomSource) -> T:
+    def _sample(self, rng: RandomSource) -> U:
         """Evaluate one realization.
 
-        Stop on the first nonqualifying draw or retain the final draw.
+        Draw once, then at most limit additional times.
         """
         x = self.child._sample(rng)
-        for _ in range(self.times):
+        kept = self.read(x)
+        for _ in range(self.limit):
             if not self.predicate(x):
                 break
             x = self.child._sample(rng)
-        return x
+            new = self.read(x)
+            kept = new if self.merge is None else self.merge(kept, new)
+        return kept
 
-    def _exact(self, budget: _Budget) -> Masses[T]:
+    def _exact(self, budget: _Budget) -> Masses[U]:
         """Evaluate the exact probability mass.
 
-        Propagate only the probability mass requiring another draw.
+        Propagate stopping and continuing subdistributions separately.
         """
-        d = self.child._exact(budget)
-        active = d.copy()
-        done: defaultdict[T, Fraction] = defaultdict(F)
-        for _ in range(self.times):
-            continuation = F(0)
-            for x, p in active.items():
-                budget.tick()
-                if self.predicate(x):
-                    continuation += p
-                else:
-                    done[x] += p
-            if continuation == 0:
-                return dict(done)
-            # A new draw is independent of the branches that requested
-            # it.
-            active = {x: p * continuation for x, p in d.items()}
-            budget.tick(len(active))
-        # Exhaustion preserves the last result, even if it still
-        # qualifies.
-        for x, p in active.items():
+        # These branches partition the original mass; normalizing either
+        # independently would change the probability of terminating.
+        stop: defaultdict[U, Fraction] = defaultdict(F)
+        cont: defaultdict[U, Fraction] = defaultdict(F)
+        for x, p in self.child._exact(budget).items():
             budget.tick()
-            done[x] += p
-        return dict(done)
+            branch = cont if self.predicate(x) else stop
+            branch[self.read(x)] += p
+        out: defaultdict[U, Fraction] = defaultdict(F)
+        ended: Masses[U] = dict(stop)
+        active: Masses[U] = dict(cont)
+        for _ in range(self.limit):
+            for u, p in ended.items():
+                out[u] += p
+            if not active:
+                return dict(out)
+            if self.merge is None:
+                # A replacement forgets which outcome requested it, so
+                # only the total continuing mass matters.
+                mass = sum(active.values(), F(0))
+                budget.tick(len(stop) + len(cont))
+                ended = {u: p * mass for u, p in stop.items()}
+                active = {u: p * mass for u, p in cont.items()}
+            else:
+                ended = _combine(active, stop, self.merge, budget)
+                active = _combine(active, cont, self.merge, budget)
+        # At the final permitted draw both branches terminate.
+        for last in (ended, active):
+            for u, p in last.items():
+                out[u] += p
+        return dict(out)
 
 
 @dataclass(frozen=True)
@@ -1038,68 +1147,6 @@ class RepeatUntil[T: Hashable](Expr[Attempt[T]]):
                     failure += p
             remaining *= failure
             if not remaining:
-                break
-        return dict(out)
-
-
-@dataclass(frozen=True)
-class Accumulate[T: Hashable](Expr[int]):
-    """Model accumulation of repeated scores.
-
-    Accumulate scores while the most recent observation requests a draw.
-    """
-
-    child: Expr[T]
-    predicate: Predicate[T]
-    score: Callable[[T], int]
-    limit: int
-
-    def _sample(self, rng: RandomSource) -> int:
-        """Evaluate one realization.
-
-        Include the initial score and at most limit additional scores.
-        """
-        out = 0
-        for i in range(self.limit + 1):
-            v = self.child._sample(rng)
-            out += _int(self.score(v))
-            if i == self.limit or not self.predicate(v):
-                break
-        return out
-
-    def _exact(self, budget: _Budget) -> Masses[int]:
-        """Evaluate the exact probability mass.
-
-        Propagate stopping and continuing subdistributions separately.
-        """
-        d = self.child._exact(budget)
-        # These branches partition the original mass; normalizing either
-        # independently would change the probability of terminating.
-        stop: defaultdict[int, Fraction] = defaultdict(F)
-        cont: defaultdict[int, Fraction] = defaultdict(F)
-        for v, p in d.items():
-            budget.tick()
-            branch = cont if self.predicate(v) else stop
-            branch[_int(self.score(v))] += p
-        full = dict(stop)
-        for score_value, p in cont.items():
-            full[score_value] = full.get(score_value, F(0)) + p
-        active: Masses[int] = {0: F(1)}
-        out: defaultdict[int, Fraction] = defaultdict(F)
-        for i in range(self.limit + 1):
-            # At the final permitted draw both branches must terminate.
-            final = _combine(
-                active,
-                full if i == self.limit else stop,
-                _scalar_add,
-                budget,
-            )
-            for x, p in final.items():
-                out[x] += p
-            if i == self.limit:
-                break
-            active = _combine(active, cont, _scalar_add, budget)
-            if not active:
                 break
         return dict(out)
 
