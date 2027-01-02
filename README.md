@@ -4,6 +4,10 @@ Biblioteca Python experimental que implementa parte das propostas de formalizaç
 
 O manuscrito, suas referências e suas figuras são mantidos separadamente no repositório [GFNA](https://github.com/xexeo/GFNA). Este repositório contém exclusivamente a implementação Python, sua documentação, exemplos, testes e pacotes instaláveis.
 
+## Projeto inverso de mecanismos aleatórios
+
+O [experimento de síntese e calibração](results/inverse_design/README.md) inclui os programas, as instruções de reprodução e sete tabelas de resultados para o artigo GFNA-paper1.
+
 ## Instalação e testes
 
 A partir da raiz deste repositório:
